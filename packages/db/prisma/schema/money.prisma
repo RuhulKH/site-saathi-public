@@ -1,0 +1,378 @@
+// The payment ledger (spec 0003): every rupee in one table, never edited or deleted.
+// A correction is a reversal row; cash handed back is a separate refund row.
+
+enum PaymentDirection {
+  incoming
+  outgoing
+}
+
+enum PaymentPurpose {
+  registration_fee
+  token
+  booking_amount
+  installment
+  transfer_fee
+  late_fee
+  refund
+  other
+}
+
+/// Cheque, UPI, and others are added later as values.
+enum PaymentMode {
+  cash
+}
+
+/// Cash is always cleared; pending and bounced are reserved for cheques.
+enum PaymentStatus {
+  cleared
+  pending
+  bounced
+}
+
+/// Triggers payment_immutable and payment_reversal_matches guard this table (see the core migration).
+model Payment {
+  id                   String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId             String           @map("tenant_id") @db.Uuid
+  siteId               String           @map("site_id") @db.Uuid
+  customerId           String           @map("customer_id") @db.Uuid
+  /// Where the cash was received; never changes. How money applies to bookings is payment_allocation's job (#12).
+  bookingId            String?          @map("booking_id") @db.Uuid
+  direction            PaymentDirection
+  purpose              PaymentPurpose
+  mode                 PaymentMode      @default(cash)
+  status               PaymentStatus    @default(cleared)
+  amountPaise          BigInt           @map("amount_paise")
+  receivedAt           DateTime         @default(now()) @map("received_at") @db.Timestamptz(3)
+  receivedBy           String           @map("received_by")
+  receiptNumber        String?          @map("receipt_number")
+  /// Generated once per entry by the counter screen, so a resent entry finds the existing payment.
+  clientRef            String           @map("client_ref") @db.Uuid
+  note                 String?
+  reversesPaymentId    String?          @unique @map("reverses_payment_id") @db.Uuid
+  reversalReason       String?          @map("reversal_reason")
+  /// What the receipt prints about the schedule (receiptSummarySchema), frozen at insert by payment_immutable
+  /// (spec 0011, AC-13). Null for payments from before #12.
+  receiptSummary       Json?            @map("receipt_summary")
+  /// Spec 0016: the hold a token was taken for, on the same site and for the same buyer (payment_hold_is_token).
+  holdId               String?          @map("hold_id") @db.Uuid
+  /// Spec 0016: the incoming payment a refund pays back (payment_refund_target_shape, payment_refund_target).
+  refundsPaymentId     String?          @map("refunds_payment_id") @db.Uuid
+  /// Spec 0018: the launch registration a `registration_fee` is for, and only then (payment_registration_fee_shape).
+  launchRegistrationId String?          @map("launch_registration_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?          @map("created_by")
+  updatedBy            String?          @map("updated_by")
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site               Site                @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  customer           Customer            @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  booking            Booking?            @relation(fields: [tenantId, siteId, customerId, bookingId], references: [tenantId, siteId, customerId, id], onDelete: Restrict)
+  reverses           Payment?            @relation("PaymentReversal", fields: [tenantId, reversesPaymentId], references: [tenantId, id], onDelete: Restrict)
+  reversedBy         Payment[]           @relation("PaymentReversal")
+  allocations        PaymentAllocation[]
+  hold               Hold?               @relation("HoldToken", fields: [tenantId, siteId, customerId, holdId], references: [tenantId, siteId, customerId, id], onDelete: Restrict, map: "payment_hold_fk")
+  refundOf           Payment?            @relation("PaymentRefund", fields: [tenantId, refundsPaymentId], references: [tenantId, id], onDelete: Restrict, map: "payment_refunds_payment_fk")
+  /// At most one (payment_refunds_payment_key).
+  refunds            Payment[]           @relation("PaymentRefund")
+  launchRegistration LaunchRegistration? @relation(fields: [tenantId, siteId, customerId, launchRegistrationId], references: [tenantId, siteId, customerId, id], onDelete: Restrict, map: "payment_launch_registration_fk")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, clientRef])
+  @@unique([tenantId, receiptNumber], where: raw("receipt_number IS NOT NULL"))
+  /// Spec 0016: one token per hold, and a payment refunded at most once.
+  @@unique([holdId], map: "payment_hold_token_key", where: raw("hold_id IS NOT NULL"))
+  @@unique([refundsPaymentId], map: "payment_refunds_payment_key", where: raw("refunds_payment_id IS NOT NULL"))
+  /// Spec 0016: the Refunds due list and the booking's token read.
+  @@index([siteId, customerId], map: "payment_site_token_idx", where: raw("purpose = 'token'::\"PaymentPurpose\""))
+  @@index([tenantId, siteId, receivedAt])
+  @@index([receivedBy, receivedAt])
+  @@index([bookingId])
+  @@index([customerId])
+  /// Spec 0018: a registration's fees.
+  @@index([launchRegistrationId], map: "payment_launch_registration_idx", where: raw("(launch_registration_id IS NOT NULL)"))
+  @@map("payment")
+}
+
+// Price lists (spec 0010): one versioned rate card per site. Stateful: never deleted; the status moves.
+
+enum PriceListStatus {
+  draft
+  published
+  withdrawn
+  discarded
+}
+
+/// A published version's phase (upcoming, in force, past) is derived from effective_from and the clock,
+/// never stored. CHECKs (price_list_note_length, price_list_base_rate_positive, price_list_premiums_array,
+/// price_list_charges_array, price_list_published_complete, price_list_effective_after_publish,
+/// price_list_withdrawn_stamped, price_list_discarded_stamped) and the price_list_flow, price_list_audit,
+/// and price_list_stamp_actor triggers live in the migration SQL.
+model PriceList {
+  id                   String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId             String          @map("tenant_id") @db.Uuid
+  siteId               String          @map("site_id") @db.Uuid
+  /// Unique per site and never reused, discarded versions included.
+  version              Int
+  status               PriceListStatus @default(draft)
+  /// The published version a draft copied; history only (it may later be withdrawn).
+  basedOnId            String?         @map("based_on_id") @db.Uuid
+  note                 String?
+  /// Null only in a draft.
+  baseRatePaisePerSqft BigInt?         @map("base_rate_paise_per_sqft")
+  /// [{ id, when, facings?, tag?, ratePaisePerSqft }], read through premiumSchema.
+  premiums             Json            @default("[]")
+  /// [{ id, code, label?, basis, amountPaise }], read through draftChargeSchema.
+  charges              Json            @default("[]")
+  /// Set at publish: the publish instant for Now, else the chosen time.
+  effectiveFrom        DateTime?       @map("effective_from") @db.Timestamptz(3)
+  publishedAt          DateTime?       @map("published_at") @db.Timestamptz(3)
+  publishedBy          String?         @map("published_by")
+  withdrawnAt          DateTime?       @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawnBy          String?         @map("withdrawn_by")
+  discardedAt          DateTime?       @map("discarded_at") @db.Timestamptz(3)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// A draft's save token (AC-3).
+  updatedAt            DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?         @map("created_by")
+  updatedBy            String?         @map("updated_by")
+
+  site     Site        @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  basedOn  PriceList?  @relation("PriceListBasedOn", fields: [tenantId, basedOnId], references: [tenantId, id], onDelete: Restrict)
+  copies   PriceList[] @relation("PriceListBasedOn")
+  holds    Hold[]
+  bookings Booking[]
+
+  @@unique([tenantId, id])
+  /// The target of the hold and booking keys: the list is in their site.
+  @@unique([tenantId, siteId, id])
+  @@unique([siteId, version])
+  @@unique([siteId], map: "price_list_one_draft", where: raw("status = 'draft'::\"PriceListStatus\""))
+  /// Two published versions never take effect on the same millisecond.
+  @@unique([siteId, effectiveFrom], map: "price_list_published_effective_key", where: raw("status = 'published'::\"PriceListStatus\""))
+  @@index([siteId, status, effectiveFrom])
+  @@map("price_list")
+}
+
+// Payment plans and installments (spec 0011). Plan templates and stages are master data (soft delete);
+// a booking's plan history and its installments are stateful (never deleted); allocations are ledger rows.
+
+enum PaymentPlanType {
+  full_payment
+  down_payment_emi
+  milestone
+  custom
+}
+
+enum BookingPlanSource {
+  site_plan
+  custom_booking
+}
+
+enum BookingPlanStatus {
+  current
+  replaced
+}
+
+enum InstallmentKind {
+  full_payment
+  down_payment
+  monthly
+  plan_row
+  custom
+}
+
+/// `waived` is reserved for #32.
+enum InstallmentStatus {
+  due
+  partially_paid
+  paid
+  waived
+  superseded
+}
+
+/// Only `installment` is written by #12; the others are reserved for #18, #24, and #38.
+enum AllocationKind {
+  installment
+  fee_adjustment
+  forfeit
+}
+
+/// A site's plan template; its rules are read through planRulesSchema. CHECKs (payment_plan_version_positive,
+/// payment_plan_default_live), the payment_plan_name_key index on lower(name), and the
+/// payment_plan_type_frozen, audit, and stamp triggers live in the migration SQL.
+model PaymentPlan {
+  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String          @map("tenant_id") @db.Uuid
+  siteId    String          @map("site_id") @db.Uuid
+  name      String
+  /// Fixed at creation (payment_plan_type_frozen).
+  type      PaymentPlanType
+  rules     Json
+  isDefault Boolean         @default(false) @map("is_default")
+  /// +1 on every save, archive, and restore: the counter's and editor's stale check.
+  version   Int             @default(1)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?         @map("created_by")
+  updatedBy String?         @map("updated_by")
+  deletedAt DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  deletedBy String?         @map("deleted_by")
+
+  site         Site          @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  bookingPlans BookingPlan[]
+
+  @@unique([tenantId, id])
+  /// The target of booking_plan's key: the plan is in the booking's site.
+  @@unique([tenantId, siteId, id])
+  @@unique([siteId], map: "payment_plan_one_default", where: raw("(is_default AND (deleted_at IS NULL))"))
+  @@map("payment_plan")
+}
+
+/// A development stage of a site (Boundary wall, Registry), pending while reached_on is null. CHECKs
+/// (site_milestone_reached_by, site_milestone_reason_length), the site_milestone_name_key index on
+/// lower(name), and the audit and stamp triggers live in the migration SQL.
+model SiteMilestone {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  siteId       String    @map("site_id") @db.Uuid
+  name         String
+  sortOrder    Int       @map("sort_order")
+  reachedOn    DateTime? @map("reached_on") @db.Date
+  reachedBy    String?   @map("reached_by")
+  /// The latest correction or undo reason. Never logged.
+  changeReason String?   @map("change_reason")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?   @map("created_by")
+  updatedBy    String?   @map("updated_by")
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy    String?   @map("deleted_by")
+
+  site         Site          @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  installments Installment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, siteId, id])
+  @@map("site_milestone")
+}
+
+/// One plan given to a booking, frozen when assigned: seq 1 at booking, then one per change. CHECKs
+/// (booking_plan_discount_nonnegative, booking_plan_source_matches, booking_plan_replaced_at,
+/// booking_plan_reason) and the booking_plan_frozen trigger live in the migration SQL.
+model BookingPlan {
+  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String            @map("tenant_id") @db.Uuid
+  siteId            String            @map("site_id") @db.Uuid
+  bookingId         String            @map("booking_id") @db.Uuid
+  seq               Int
+  source            BookingPlanSource
+  paymentPlanId     String?           @map("payment_plan_id") @db.Uuid
+  /// The template as it was (planSnapshotSchema), or the typed rows of Custom for this booking.
+  planSnapshot      Json              @map("plan_snapshot")
+  planDiscountPaise BigInt            @default(0) @map("plan_discount_paise")
+  /// The calendar date the schedule counts from.
+  startsOn          DateTime          @map("starts_on") @db.Date
+  /// Null only for seq 1 made at booking. Never logged.
+  reason            String?
+  status            BookingPlanStatus @default(current)
+  assignedBy        String            @map("assigned_by")
+  assignedAt        DateTime          @map("assigned_at") @db.Timestamptz(3)
+  replacedAt        DateTime?         @map("replaced_at") @db.Timestamptz(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?           @map("created_by")
+  updatedBy         String?           @map("updated_by")
+
+  booking      Booking       @relation(fields: [tenantId, siteId, bookingId], references: [tenantId, siteId, id], onDelete: Restrict)
+  paymentPlan  PaymentPlan?  @relation(fields: [tenantId, siteId, paymentPlanId], references: [tenantId, siteId, id], onDelete: Restrict)
+  installments Installment[] @relation("InstallmentMadeBy")
+  ended        Installment[] @relation("InstallmentEndedBy")
+
+  @@unique([tenantId, id])
+  /// The target of installment's plan keys: the plan is the same booking's.
+  @@unique([tenantId, bookingId, id])
+  @@unique([bookingId, seq])
+  @@unique([bookingId], map: "booking_plan_one_current", where: raw("status = 'current'::\"BookingPlanStatus\""))
+  @@map("booking_plan")
+}
+
+/// One row of a booking's schedule. Overdue is derived from due_date and today, never stored. Its CHECKs and
+/// the installment_frozen and deferred installment_paid_matches and booking_schedule_consistent triggers
+/// live in the migration SQL.
+model Installment {
+  id                  String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId            String            @map("tenant_id") @db.Uuid
+  siteId              String            @map("site_id") @db.Uuid
+  bookingId           String            @map("booking_id") @db.Uuid
+  /// The plan that made it.
+  bookingPlanId       String            @map("booking_plan_id") @db.Uuid
+  /// The plan that superseded it or closed it at what was paid.
+  endedByPlanId       String?           @map("ended_by_plan_id") @db.Uuid
+  /// Row number within the booking, never reused.
+  seq                 Int
+  kind                InstallmentKind
+  /// Admin typed, only for plan_row and custom rows; generated names come from the messages.
+  label               String?
+  /// The monthly index, only for monthly rows.
+  number              Int?
+  /// Null only while its stage is pending.
+  dueDate             DateTime?         @map("due_date") @db.Date
+  milestoneId         String?           @map("milestone_id") @db.Uuid
+  daysToPay           Int?              @map("days_to_pay")
+  amountPaise         BigInt            @map("amount_paise")
+  paidPaise           BigInt            @default(0) @map("paid_paise")
+  /// #32.
+  lateFeePaise        BigInt            @default(0) @map("late_fee_paise")
+  status              InstallmentStatus @default(due)
+  /// Set once, when a plan change closes the row at what was paid.
+  originalAmountPaise BigInt?           @map("original_amount_paise")
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy           String?           @map("created_by")
+  updatedBy           String?           @map("updated_by")
+
+  booking     Booking             @relation(fields: [tenantId, siteId, bookingId], references: [tenantId, siteId, id], onDelete: Restrict)
+  bookingPlan BookingPlan         @relation("InstallmentMadeBy", fields: [tenantId, bookingId, bookingPlanId], references: [tenantId, bookingId, id], onDelete: Restrict)
+  endedBy     BookingPlan?        @relation("InstallmentEndedBy", fields: [tenantId, bookingId, endedByPlanId], references: [tenantId, bookingId, id], onDelete: Restrict)
+  milestone   SiteMilestone?      @relation(fields: [tenantId, siteId, milestoneId], references: [tenantId, siteId, id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+
+  @@unique([tenantId, id])
+  /// The target of payment_allocation's key: the row is the allocation's booking's.
+  @@unique([tenantId, bookingId, id])
+  @@unique([bookingId, seq])
+  @@index([tenantId, siteId, dueDate, id], map: "installment_dues_idx", where: raw("status = ANY (ARRAY['due'::\"InstallmentStatus\", 'partially_paid'::\"InstallmentStatus\"])"))
+  @@index([bookingId, status])
+  @@index([milestoneId], map: "installment_milestone_live_idx", where: raw("status <> 'superseded'::\"InstallmentStatus\""))
+  @@map("installment")
+}
+
+/// How a payment's money was applied, oldest first. Never updated or deleted (payment_allocation_immutable);
+/// payment_allocation_guard keeps a payment's allocations within its amount and its booking. CHECKs
+/// (payment_allocation_amount_positive, payment_allocation_kind_shape) live in the migration SQL.
+model PaymentAllocation {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  siteId        String         @map("site_id") @db.Uuid
+  paymentId     String         @map("payment_id") @db.Uuid
+  bookingId     String?        @map("booking_id") @db.Uuid
+  installmentId String?        @map("installment_id") @db.Uuid
+  kind          AllocationKind
+  amountPaise   BigInt         @map("amount_paise")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?        @map("created_by")
+  updatedBy     String?        @map("updated_by")
+
+  payment     Payment      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  booking     Booking?     @relation(fields: [tenantId, siteId, bookingId], references: [tenantId, siteId, id], onDelete: Restrict)
+  installment Installment? @relation(fields: [tenantId, bookingId, installmentId], references: [tenantId, bookingId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([paymentId, installmentId], map: "payment_allocation_payment_installment_key", where: raw("(installment_id IS NOT NULL)"))
+  @@index([installmentId])
+  @@index([bookingId])
+  @@index([paymentId])
+  @@map("payment_allocation")
+}

@@ -1,0 +1,62 @@
+{
+  "emptyTitle": "No sites yet",
+  "emptyDescription": "Create your first site with New site, then upload its layout plan and draw its plots.",
+  "newSite": {
+    "open": "New site",
+    "title": "New site",
+    "description": "Name the site and give it a short code. You upload its layout plan next.",
+    "builder": "Builder",
+    "builderPlaceholder": "Choose a builder",
+    "builderHint": "The site belongs to this builder's account.",
+    "builderRequired": "Choose the builder this site belongs to.",
+    "buildersLoading": "Loading builders…",
+    "buildersFailed": "The builders did not load. Close this and try again.",
+    "name": "Site name",
+    "nameHint": "As buyers know it, for example Shree Ganesh Nagar.",
+    "nameRequired": "Enter the site's name.",
+    "code": "Site code",
+    "codeHint": "2 to 6 letters or digits. It prints on every booking and receipt number, so it cannot change after the first booking.",
+    "codeInvalid": "Use 2 to 6 letters or digits, with no spaces.",
+    "cancel": "Cancel",
+    "create": "Create site",
+    "creating": "Creating site…",
+    "created": "{name} is created. Upload its layout plan next.",
+    "errors": {
+      "codeTaken": "This code is already used",
+      "slugUnavailable": "A site with a very similar name already exists. Change the name a little and try again.",
+      "failed": "The site was not created. Check your connection and try again."
+    }
+  },
+  "builderSettings": {
+    "link": "Builder settings",
+    "linkFor": "for {builder}",
+    "metaTitle": "Builder settings",
+    "title": "Builder settings",
+    "description": "Settings that apply to every site of {builder}.",
+    "back": "Back to your sites",
+    "privacy": {
+      "title": "Privacy contact",
+      "description": "The person customers contact to see, correct, or erase their data, or to complain. The KYC consent notice names them, so consent cannot be recorded until this is set.",
+      "name": "Name",
+      "mobile": "Mobile",
+      "email": "Email",
+      "save": "Save",
+      "saving": "Saving",
+      "saved": "Privacy contact saved",
+      "failedSave": "The privacy contact could not be saved. Check the connection and try again.",
+      "nameRequired": "Enter the contact's name.",
+      "mobileInvalid": "Enter a 10 digit mobile starting with 6, 7, 8, or 9.",
+      "emailInvalid": "Enter a valid email address.",
+      "notSet": "Not set yet. Consent cannot be recorded until it is.",
+      "loading": "Loading the privacy contact",
+      "failed": "The privacy contact could not be loaded.",
+      "retry": "Try again"
+    },
+    "about": {
+      "title": "Why this is needed",
+      "notice": "The KYC consent notice every customer reads names this person, so staff cannot record consent until it is set.",
+      "requests": "Customers contact them to see, correct, or erase their data, or to complain about how it is handled.",
+      "board": "If a complaint is not resolved, the customer may approach the Data Protection Board of India."
+    }
+  }
+}

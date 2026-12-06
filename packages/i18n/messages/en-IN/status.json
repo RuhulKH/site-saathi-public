@@ -1,0 +1,11 @@
+{
+  "available": "Available",
+  "held": "Held",
+  "booked": "Booked",
+  "reserved": "Reserved",
+  "ownerShare": "Owner share",
+  "notForSale": "Not for sale",
+  "blocked": "Blocked",
+  "legendTitle": "Plot status",
+  "legendCount": "{count, plural, one {# plot} other {# plots}}"
+}

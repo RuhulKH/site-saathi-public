@@ -1,0 +1,83 @@
+{
+  "metaTitle": "Requests",
+  "title": "Requests",
+  "description": "Requests for Reserved and Owner share plots at {site}.",
+  "loading": "Loading requests…",
+  "failed": "The requests did not load. Check your connection and try again.",
+  "retry": "Try again",
+  "loadMore": "Load more",
+  "tabs": {
+    "label": "Requests",
+    "open": "Open",
+    "decided": "Decided"
+  },
+  "empty": {
+    "openTitle": "No open requests",
+    "openDescription": "When a buyer asks for a Reserved or Owner share plot, the request shows here.",
+    "decidedTitle": "No decided requests yet",
+    "decidedDescription": "Approved, rejected, and withdrawn requests show here."
+  },
+  "card": {
+    "plot": "Plot {number}",
+    "buyer": "Buyer",
+    "mobile": "Mobile",
+    "note": "Note",
+    "sentBy": "Sent by",
+    "sentByBuyer": "The buyer",
+    "decidedBy": "Decided by",
+    "missingUser": "A removed user",
+    "sent": "Sent",
+    "reason": "Set aside for",
+    "price": "List price",
+    "noPrice": "No price yet",
+    "outcome": "Outcome",
+    "decided": "Decided",
+    "activity": "Buyer's other activity",
+    "alsoRequested": "{count, plural, one {Also requested plot {plots}} other {Also requested plots {plots}}}",
+    "holds": "Holds plot {number} on this site"
+  },
+  "status": {
+    "open": "Open",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrawn"
+  },
+  "outcome": {
+    "approved": "Approved",
+    "rejectedWith": "Rejected: {reason}",
+    "anotherApproved": "Rejected: another buyer was approved",
+    "plotChanged": "Rejected: the builder changed this plot"
+  },
+  "approve": {
+    "action": "Approve",
+    "actionLabel": "Approve the request for plot {number}",
+    "title": "Approve the request for plot {number}?",
+    "description": "Plot {number} will be held for {buyer}. Staff then book it at the counter like any other hold.",
+    "cancel": "Cancel",
+    "confirm": "Approve and hold",
+    "approving": "Approving…",
+    "approved": "Plot {number} is now held for {buyer}.",
+    "openAtCounter": "Open at counter"
+  },
+  "refused": {
+    "notOpen": "This request was already decided, withdrawn, or closed.",
+    "plotChanged": "Plot {number} is no longer set aside. It is {status} now.",
+    "holdLimit": "This buyer already holds plot {number} on this site. Release that hold first.",
+    "ownRequest": "You cannot decide a request you sent, or one for your own buyer record.",
+    "siteNotOpen": "Requests can be approved only while the site is Pre launch or Launched.",
+    "failed": "That did not go through. Check your connection and try again."
+  },
+  "reject": {
+    "action": "Reject",
+    "actionLabel": "Reject the request for plot {number}",
+    "title": "Reject the request for plot {number}?",
+    "description": "Tell {buyer} why. They see this reason with the request.",
+    "reason": "Reason",
+    "reasonHint": "5 to 500 characters.",
+    "reasonRequired": "Write a reason of at least 5 characters.",
+    "cancel": "Cancel",
+    "confirm": "Reject request",
+    "rejecting": "Rejecting…",
+    "rejected": "The request for plot {number} was rejected."
+  }
+}

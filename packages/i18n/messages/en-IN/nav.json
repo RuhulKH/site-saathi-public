@@ -1,0 +1,28 @@
+{
+  "navigation": "Main navigation",
+  "more": "More",
+  "items": {
+    "dashboard": "Dashboard",
+    "siteProfile": "Site profile",
+    "plots": "Plots",
+    "requests": "Requests",
+    "counter": "Counter",
+    "launch": "Launch",
+    "myRegistration": "My registration",
+    "dues": "Dues",
+    "mapSetup": "Map setup",
+    "prices": "Prices",
+    "paymentPlans": "Payment plans"
+  },
+  "userMenu": {
+    "trigger": "Account menu for {name}",
+    "triggerInitials": "{initials}, account menu for {name}",
+    "triggerNoName": "Account menu",
+    "signedInAs": "Signed in as",
+    "signOut": "Sign out",
+    "signIn": "Sign in"
+  },
+  "badge": {
+    "requestsToDecide": "{count, plural, one {# request to decide} other {# requests to decide}}"
+  }
+}

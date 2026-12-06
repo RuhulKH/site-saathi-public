@@ -1,0 +1,212 @@
+// KYC (spec 0017): a buyer's or co applicant's identity numbers, document photos, and consent, plus a
+// booking's nominees. Every Aadhaar, PAN, and KYC photo is encrypted in the app under the person's own
+// data key before it reaches this database; the CHECKs, triggers, and the kyc_record audit column list
+// live in the migration SQL, by name.
+
+enum KycRecordKind {
+  buyer
+  co_applicant
+}
+
+enum KycDocumentType {
+  aadhaar_front
+  aadhaar_back
+  pan
+  form60
+  photo
+}
+
+enum ConsentMethod {
+  staff_attested
+  self
+}
+
+enum Relation {
+  spouse
+  father
+  mother
+  son
+  daughter
+  brother
+  sister
+  other
+}
+
+/// One person's KYC. Stateful: never deleted. Audited through a column list (kyc_record_audit) that
+/// leaves out the last 4 characters and the fingerprints.
+model KycRecord {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  kind          KycRecordKind
+  /// Set exactly for a buyer (kyc_record_buyer_link).
+  customerId    String?       @map("customer_id") @db.Uuid
+  occupation    String?
+  /// AES-256-GCM under the data key, AAD `kyc_record:{id}:aadhaar`. Never decrypted for a screen.
+  aadhaarCipher Bytes?        @map("aadhaar_cipher")
+  aadhaarLast4  String?       @map("aadhaar_last4") @db.Char(4)
+  /// The keyed fingerprint (HMAC-SHA256 with KYC_INDEX_KEY) the duplicate block compares.
+  aadhaarIndex  String?       @map("aadhaar_index") @db.Char(64)
+  panCipher     Bytes?        @map("pan_cipher")
+  panLast4      String?       @map("pan_last4") @db.Char(4)
+  panIndex      String?       @map("pan_index") @db.Char(64)
+  noPanForm60   Boolean       @default(false) @map("no_pan_form60")
+  verifiedAt    DateTime?     @map("verified_at") @db.Timestamptz(3)
+  /// A user id, no foreign key (spec 0003's actor stamp rule).
+  verifiedBy    String?       @map("verified_by")
+  /// Up by one on every change of the record, its documents, or its consents.
+  version       Int           @default(0)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?       @map("created_by")
+  updatedBy     String?       @map("updated_by")
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer    Customer?           @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  /// The secret class: the scoped client refuses every read of it, an include or select included.
+  dataKey     KycDataKey?
+  documents   KycDocument[]
+  consents    KycConsent[]
+  coApplicant BookingCoApplicant?
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, customerId], map: "kyc_record_customer_key", where: raw("(customer_id IS NOT NULL)"))
+  /// The real duplicate guard among buyers, soft deleted customers included (AC-3).
+  @@unique([tenantId, aadhaarIndex], map: "kyc_record_buyer_aadhaar_key", where: raw("((kind = 'buyer'::\"KycRecordKind\") AND (aadhaar_index IS NOT NULL))"))
+  @@unique([tenantId, panIndex], map: "kyc_record_buyer_pan_key", where: raw("((kind = 'buyer'::\"KycRecordKind\") AND (pan_index IS NOT NULL))"))
+  @@map("kyc_record")
+}
+
+/// A person's data key, wrapped by a master key. Not audited, and never reachable through the scoped
+/// client: deleting this row (spec #42) makes the person's numbers and photos unreadable everywhere.
+model KycDataKey {
+  kycRecordId String    @id @map("kyc_record_id") @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  /// The data key in the KYC ciphertext format, AAD `kyc_data_key:{recordId}:{kekId}`.
+  wrappedKey  Bytes     @map("wrapped_key")
+  kekId       String    @map("kek_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  rewrappedAt DateTime? @map("rewrapped_at") @db.Timestamptz(3)
+
+  kycRecord KycRecord @relation(fields: [tenantId, kycRecordId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, kycRecordId])
+  @@index([kekId])
+  @@map("kyc_data_key")
+}
+
+/// One live file per slot. Hard delete, like stored_file: a row goes only when PAN and Form 60 switch.
+model KycDocument {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  kycRecordId  String          @map("kyc_record_id") @db.Uuid
+  type         KycDocumentType
+  /// Replacing a photo points this at the new file; the old row and file are deleted.
+  storedFileId String          @map("stored_file_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?         @map("created_by")
+  updatedBy    String?         @map("updated_by")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  kycRecord  KycRecord  @relation(fields: [tenantId, kycRecordId], references: [tenantId, id], onDelete: Restrict)
+  storedFile StoredFile @relation(fields: [tenantId, storedFileId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, storedFileId])
+  @@unique([kycRecordId, type])
+  @@map("kyc_document")
+}
+
+/// A consent given for one person. Stateful: never deleted; only the withdrawal fields change, once
+/// (kyc_consent_immutable).
+model KycConsent {
+  id                   String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId             String        @map("tenant_id") @db.Uuid
+  kycRecordId          String        @map("kyc_record_id") @db.Uuid
+  noticeVersion        String        @map("notice_version")
+  method               ConsentMethod
+  givenAt              DateTime      @default(now()) @map("given_at") @db.Timestamptz(3)
+  /// A user id, no foreign key.
+  capturedBy           String        @map("captured_by")
+  withdrawnAt          DateTime?     @map("withdrawn_at") @db.Timestamptz(3)
+  /// The India date the withdrawal reached the builder.
+  withdrawalReceivedOn DateTime?     @map("withdrawal_received_on") @db.Date
+  withdrawnBy          String?       @map("withdrawn_by")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?       @map("created_by")
+  updatedBy            String?       @map("updated_by")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  kycRecord KycRecord @relation(fields: [tenantId, kycRecordId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([kycRecordId], map: "kyc_consent_active_key", where: raw("(withdrawn_at IS NULL)"))
+  @@index([kycRecordId, givenAt])
+  @@map("kyc_consent")
+}
+
+/// A booking's co applicant, at most one live (master data, soft deleted). Removing one keeps its
+/// KYC record, out of reach on screen, for #42.
+model BookingCoApplicant {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  siteId      String    @map("site_id") @db.Uuid
+  bookingId   String    @map("booking_id") @db.Uuid
+  kycRecordId String    @map("kyc_record_id") @db.Uuid
+  name        String
+  /// The 10 digit national number PhoneInput emits.
+  mobile      String
+  email       String?
+  /// Required for completeness, not for saving.
+  address     String?
+  relation    Relation
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?   @map("created_by")
+  updatedBy   String?   @map("updated_by")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy   String?   @map("deleted_by")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site      Site      @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  booking   Booking   @relation(fields: [tenantId, siteId, bookingId], references: [tenantId, siteId, id], onDelete: Restrict)
+  kycRecord KycRecord @relation(fields: [tenantId, kycRecordId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, kycRecordId], map: "booking_co_applicant_kyc_record_key")
+  @@unique([bookingId], map: "booking_co_applicant_live_key", where: raw("(deleted_at IS NULL)"))
+  @@map("booking_co_applicant")
+}
+
+/// A booking's nominee (master data, soft deleted). The live nominees of a booking are at most 4 and
+/// their shares add up to 100 (booking_nominee_totals, checked at commit).
+model BookingNominee {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  siteId       String    @map("site_id") @db.Uuid
+  bookingId    String    @map("booking_id") @db.Uuid
+  /// Display order only, 1 to 4; not unique, so rows can swap in any statement order.
+  position     Int
+  name         String
+  relation     Relation
+  dateOfBirth  DateTime  @map("date_of_birth") @db.Date
+  sharePercent Int       @map("share_percent")
+  guardianName String?   @map("guardian_name")
+  mobile       String?
+  address      String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?   @map("created_by")
+  updatedBy    String?   @map("updated_by")
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy    String?   @map("deleted_by")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site    Site    @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  booking Booking @relation(fields: [tenantId, siteId, bookingId], references: [tenantId, siteId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([bookingId])
+  @@map("booking_nominee")
+}

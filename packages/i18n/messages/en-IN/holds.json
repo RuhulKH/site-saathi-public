@@ -1,0 +1,25 @@
+{
+  "timeLeft": {
+    "minutes": "{minutes} min left",
+    "hours": "{hours} h {minutes} min left",
+    "ending": "Ending…"
+  },
+  "expiringSoon": "Expiring soon",
+  "length": {
+    "minutes": "{minutes} min",
+    "hours": "{hours} h",
+    "hoursMinutes": "{hours} h {minutes} min"
+  },
+  "heldUntil": "Held until {time}",
+  "banner": {
+    "payBefore": "Pay the booking amount at the counter before {time}.",
+    "ended": "Your hold on plot {number} has ended.",
+    "endedDetail": "The plot is free again. Hold it once more if it is still Available.",
+    "dismiss": "Dismiss"
+  },
+  "heldFor": "Held for {buyer}",
+  "heldByYouFor": "Held by you for {buyer}",
+  "yourHolds": "Your holds",
+  "yourHoldRow": "Plot {plot} · {buyer}",
+  "token": "Token {amount} · {receipt}"
+}

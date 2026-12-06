@@ -1,0 +1,15 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated"
+  moduleFormat    = "esm"
+  runtime         = "bun"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Data model conventions (spec 0003): snake_case tables and columns via @@map/@map, uuidv7() ids,
+// a tenant_id on every tenant owned row, children keyed to parents by (tenant_id, parent_id),
+// money as BigInt paise. CHECK constraints and triggers live in the migration SQL, by name.

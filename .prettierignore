@@ -1,0 +1,19 @@
+# Generated or owned by another tool
+bun.lock
+**/prisma/generated/
+**/src/env.ts
+**/.next/
+**/dist/
+coverage/
+.data/
+.turbo/
+
+# Parked app, and the Python service (Ruff formats it)
+apps/native/
+apps/plan-processor/
+
+# Docs and agent files keep the shape the workflow skills write
+*.md
+docs/
+.claude/
+.agents/

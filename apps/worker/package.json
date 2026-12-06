@@ -1,0 +1,33 @@
+{
+  "name": "worker",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc --noEmit",
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run dist/index.mjs",
+    "env:generate": "varlock codegen",
+    "publish-test-event": "bun run scripts/publish-test-event.ts",
+    "schedule-delayed-ping": "bun run scripts/schedule-delayed-ping.ts",
+    "render-sample-pdf": "bun run scripts/render-sample-pdf.ts",
+    "detect-plan": "bun run scripts/detect-plan.ts",
+    "maps:previews": "bun run scripts/maps-previews.ts",
+    "audit:verify": "bun run scripts/audit-verify.ts"
+  },
+  "dependencies": {
+    "@site-saathi/api": "workspace:*",
+    "@site-saathi/db": "workspace:*",
+    "bullmq": "catalog:",
+    "evlog": "catalog:",
+    "ioredis": "catalog:",
+    "use-intl": "^4.14.9",
+    "varlock": "catalog:"
+  },
+  "devDependencies": {
+    "@site-saathi/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "tsdown": "^0.23.0",
+    "typescript": "^6.0.3"
+  }
+}

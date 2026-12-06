@@ -1,0 +1,87 @@
+{
+  "metaTitle": "Map setup",
+  "title": "Map setup",
+  "description": "The plot map everyone at {site} sees, and the draft you are working on.",
+  "published": {
+    "title": "Published map",
+    "version": "Version {version}",
+    "publishedBy": "Published {date} by {name}",
+    "plots": "{count, plural, one {# plot} other {# plots}} on Plots",
+    "noneTitle": "No map yet",
+    "noneDescription": "Upload the site's layout plan, draw its plots, and publish. Plots shows them the moment you do."
+  },
+  "draft": {
+    "title": "Draft",
+    "version": "Draft version {version}",
+    "noneTitle": "No draft open",
+    "noneDescription": "Upload a plan to start one. The published map stays as it is until you publish the draft.",
+    "noneDescriptionPublished": "Edit the current map to fix or add plots on the same plan, or upload a new plan and draw it again. Either way the published map stays as it is until you publish the draft, and plots keep their holds and bookings.",
+    "preparingTitle": "Preparing the plan",
+    "preparingDescription": "Turning your upload into the editor's background. This usually takes a few seconds.",
+    "preparingStale": "The plan is still being prepared. If it stays like this, it is tried again automatically within a few minutes.",
+    "detectingTitle": "Finding plots",
+    "detectingDescription": "Reading the plan's lines and plot numbers. This can take up to 3 minutes; the editor opens when it is done.",
+    "detectingStale": "Still finding plots. If it stays like this, it is tried again automatically within a few minutes.",
+    "failedTitle": "Could not read this plan",
+    "failedDescription": "Discard this draft and upload the plan again, as a PNG, JPEG, or WebP image, or a PDF.",
+    "readyTitle": "Ready to edit",
+    "readyDescription": "Draw and number the plots, set the scale, then publish.",
+    "pages": "Page 1 of {count} used",
+    "lockedByYou": "You are editing this draft.",
+    "lockedBy": "{name} is editing, last active {time}.",
+    "lockedByUnknown": "Someone is editing, last active {time}.",
+    "free": "Nobody is editing this draft right now."
+  },
+  "prepErrors": {
+    "unreadable": "The file is damaged or could not be opened.",
+    "unsupported": "This kind of file is not supported.",
+    "too_many_pixels": "The image is too large: more than 180 megapixels.",
+    "empty": "The PDF has no pages.",
+    "processor_unavailable": "The plan service is not responding"
+  },
+  "actions": {
+    "upload": "Upload plan",
+    "uploadNew": "Upload a new plan",
+    "editCurrent": "Edit the current map",
+    "continue": "Continue editing",
+    "discard": "Discard draft"
+  },
+  "upload": {
+    "label": "Layout plan file",
+    "hint": "A PNG, JPEG, or WebP image, or a PDF, up to 50 MB. For a PDF, page 1 is used.",
+    "progress": "Uploading the plan",
+    "progressValue": "{percent}%",
+    "starting": "Starting the draft…",
+    "errors": {
+      "tooLarge": "This file is over 50 MB.",
+      "unsupported": "Upload a PNG, JPEG, or WebP image, or a PDF.",
+      "draftExists": "This site already has a draft. Continue it or discard it first.",
+      "siteClosed": "This site is closed, so its map can no longer change. Reopen it from Site profile first.",
+      "failed": "The plan did not upload. Check your connection and try again."
+    }
+  },
+  "editCurrent": {
+    "starting": "Opening a copy of the map…",
+    "noPublished": "There is no published map to copy yet.",
+    "failed": "The draft did not start. Check your connection and try again."
+  },
+  "discard": {
+    "title": "Discard draft version {version}?",
+    "description": "Its plan and every shape drawn on it are deleted, and the version number is not used again. The published map stays as it is.",
+    "keep": "Keep the draft",
+    "confirm": "Discard draft",
+    "discarding": "Discarding…",
+    "discarded": "Draft version {version} is discarded.",
+    "lockedByOther": "Someone else is editing this draft. Open it and take over to discard it.",
+    "failed": "The draft was not discarded. Check your connection and try again."
+  },
+  "loading": "Loading the map…",
+  "computerOnly": "The map editor needs a screen at least 1024 pixels wide. Open it on a computer.",
+  "showPlan": {
+    "title": "Plan drawing",
+    "label": "Viewers can see the plan",
+    "help": "Customers and brokers see your plan drawing behind the map. Your team always can. Turn this off if the drawing shows owner names or survey details you keep private.",
+    "failed": "The setting did not change. Check your connection and try again.",
+    "closed": "This site is closed, so this setting can no longer change. Reopen it from Site profile first."
+  }
+}

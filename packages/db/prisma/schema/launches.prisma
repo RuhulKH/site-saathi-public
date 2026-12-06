@@ -1,0 +1,98 @@
+// Launch pre registration (spec 0018): a site's launch (at most one draft or published at a time), the
+// customers registered for it, and their fees (`registration_fee` payments). Both tables are stateful: never
+// deleted, their status moves.
+
+enum LaunchStatus {
+  draft
+  published
+  /// Written by #24 (cash deadline and fee settlement).
+  closed
+  cancelled
+}
+
+enum RegistrationChannel {
+  online
+  counter
+}
+
+/// The CHECKs (launch_fee_whole_rupees, launch_max_selections_range, launch_office_mobile_format,
+/// launch_venue_length, launch_cancel_reason_length, launch_published_complete, launch_times_order,
+/// launch_cancelled_stamped, launch_closed_stamped), the launch_flow and launch_fee_frozen triggers, and the audit
+/// and stamp triggers live in the migration SQL.
+model Launch {
+  id                   String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId             String       @map("tenant_id") @db.Uuid
+  siteId               String       @map("site_id") @db.Uuid
+  status               LaunchStatus @default(draft)
+  /// The announced start: the preview opens here, and selection PREVIEW_MINUTES (10) later.
+  startsAt             DateTime?    @map("starts_at") @db.Timestamptz(3)
+  onlineClosesAt       DateTime?    @map("online_closes_at") @db.Timestamptz(3)
+  /// When selected plots must be paid for in cash; read by #24.
+  cashDeadlineAt       DateTime?    @map("cash_deadline_at") @db.Timestamptz(3)
+  /// Whole rupees; frozen once any fee is recorded on the launch (launch_fee_frozen).
+  feePerSelectionPaise BigInt?      @map("fee_per_selection_paise")
+  maxSelections        Int          @default(5) @map("max_selections")
+  venueName            String?      @map("venue_name")
+  venueAddress         String?      @map("venue_address")
+  officeMobile         String?      @map("office_mobile")
+  /// Raised by every save and move; a write at another version answers `stale`.
+  version              Int          @default(1)
+  publishedAt          DateTime?    @map("published_at") @db.Timestamptz(3)
+  publishedBy          String?      @map("published_by")
+  cancelledAt          DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy          String?      @map("cancelled_by")
+  cancelReason         String?      @map("cancel_reason")
+  closedAt             DateTime?    @map("closed_at") @db.Timestamptz(3)
+  closedBy             String?      @map("closed_by")
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?      @map("created_by")
+  updatedBy            String?      @map("updated_by")
+
+  site          Site                 @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  registrations LaunchRegistration[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, siteId, id])
+  /// A site has at most one launch in draft or published.
+  @@unique([siteId], map: "launch_site_live_key", where: raw("(status = ANY (ARRAY['draft'::\"LaunchStatus\", 'published'::\"LaunchStatus\"]))"))
+  @@map("launch")
+}
+
+/// The launch_registration_selections and launch_registration_pass_token_format CHECKs, the
+/// launch_registration_frozen trigger, the deferred launch_registration_fees_match constraint trigger, and the audit
+/// (with a column list that leaves out pass_token) and stamp triggers live in the migration SQL.
+model LaunchRegistration {
+  id                String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String              @map("tenant_id") @db.Uuid
+  siteId            String              @map("site_id") @db.Uuid
+  launchId          String              @map("launch_id") @db.Uuid
+  customerId        String              @map("customer_id") @db.Uuid
+  /// `AP/REG/0042`, from number_sequence scope `registration:{launchId}`.
+  number            String
+  channel           RegistrationChannel
+  /// The QR pass code: 16 random bytes in base64url. Never logged, listed, sent in an event, or audited.
+  passToken         String              @map("pass_token")
+  /// Raised only by fees here; always selections × the launch's fee per selection (launch_registration_fees_match).
+  selectionsAllowed Int                 @default(0) @map("selections_allowed")
+  /// Written by #22 (fast finger selection).
+  selectionsUsed    Int                 @default(0) @map("selections_used")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?             @map("created_by")
+  updatedBy         String?             @map("updated_by")
+
+  launch   Launch    @relation(fields: [tenantId, siteId, launchId], references: [tenantId, siteId, id], onDelete: Restrict)
+  customer Customer  @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  /// Its fees (registration_fee payments, payment_launch_registration_fk).
+  fees     Payment[]
+
+  @@unique([tenantId, id])
+  /// The target of payment_launch_registration_fk, so a fee is always the same buyer and site.
+  @@unique([tenantId, siteId, customerId, id])
+  @@unique([launchId, customerId])
+  @@unique([launchId, number])
+  @@unique([passToken])
+  @@index([siteId, customerId])
+  @@map("launch_registration")
+}

@@ -1,0 +1,35 @@
+// Customers: one buyer record per tenant and mobile (spec 0003). KYC (#19) hangs off customer_id.
+
+model Customer {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  name      String
+  /// The 10 digit national number PhoneInput emits; +91 is fixed and never stored.
+  mobile    String
+  email     String?
+  address   String?
+  /// The customer's own login (portal, #34), when they have one.
+  userId    String?   @map("user_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?   @map("created_by")
+  updatedBy String?   @map("updated_by")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy String?   @map("deleted_by")
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user                User?                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  bookings            Booking[]
+  payments            Payment[]
+  holds               Hold[]
+  requests            Request[]
+  /// The buyer KYC record (spec 0017), at most one per customer.
+  kycRecord           KycRecord?
+  /// Spec 0018: one per launch they registered for.
+  launchRegistrations LaunchRegistration[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, mobile], where: raw("deleted_at IS NULL"))
+  @@unique([tenantId, userId], where: raw("((user_id IS NOT NULL) AND (deleted_at IS NULL))"))
+  @@map("customer")
+}

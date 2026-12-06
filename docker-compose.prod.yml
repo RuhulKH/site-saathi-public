@@ -1,0 +1,124 @@
+# Production and staging override. Only Caddy publishes ports (80 and 443).
+# Every data volume lives under DATA_DIR on the dedicated, encrypted data disk (the snapshot
+# target). Create the folders first: mkdir -p $DATA_DIR/{postgres,valkey,files,audit,caddy-data,caddy-config}
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  caddy:
+    <<: *restart
+    environment:
+      APP_SITE_ADDRESS: ${APP_SITE_ADDRESS:?set APP_SITE_ADDRESS in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      - server
+      - web
+
+  web:
+    <<: *restart
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1g
+
+  # Bun runs JavaScript on one core per process: start at 2 replicas, raise toward half the
+  # VM's cores before a launch, never above 6 (the Postgres connection budget).
+  server:
+    <<: *restart
+    # Spec 0017: the KYC keys from the root .env, for the server only (the worker gets them with #33). Unset, the
+    # server refuses to start by design; set and back them up before the first deploy that carries the kyc migration.
+    environment:
+      KYC_MASTER_KEYS: ${KYC_MASTER_KEYS:-}
+      KYC_ACTIVE_KEY_ID: ${KYC_ACTIVE_KEY_ID:-}
+      KYC_INDEX_KEY: ${KYC_INDEX_KEY:-}
+    deploy:
+      replicas: ${SERVER_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1g
+
+  worker:
+    <<: *restart
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+
+  postgres:
+    <<: *restart
+    # shared_buffers at about 25% of the 16 GB starting VM; #30 tunes it under load.
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=4GB"]
+    shm_size: 1g
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}
+
+  valkey:
+    <<: *restart
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+
+  gotenberg:
+    <<: *restart
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+
+  plan-processor:
+    <<: *restart
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+
+volumes:
+  postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/postgres
+  valkey_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/valkey
+  files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/files
+  audit:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/audit
+  caddy_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/caddy-data
+  caddy_config:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?set DATA_DIR in .env}/caddy-config

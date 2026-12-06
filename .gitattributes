@@ -1,0 +1,5 @@
+# LF in every checkout, whatever core.autocrlf says, so Prettier and Ruff see the same bytes everywhere.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

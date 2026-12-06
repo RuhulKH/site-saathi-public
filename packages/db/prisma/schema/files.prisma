@@ -1,0 +1,30 @@
+// File metadata for the FileStore (spec 0001), reshaped by the data model (spec 0003).
+// Records point at files by *_file_id; file access follows the owning record.
+// Hard delete allowed: the orphan sweeper removes unreferenced rows.
+model StoredFile {
+  id        String   @id @db.Uuid
+  key       String   @unique
+  kind      String
+  size      Int
+  mime      String
+  sha256    String   @db.Char(64)
+  /// Null on rows written before spec 0003; new domain files always carry one.
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  siteId    String?  @map("site_id") @db.Uuid
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site   Site?   @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  layoutMapSources     LayoutMap[]  @relation("LayoutMapSource")
+  layoutMapBackgrounds LayoutMap[]  @relation("LayoutMapBackground")
+  layoutMapPreviews    LayoutMap[]  @relation("LayoutMapPreview")
+  /// A KYC photo (spec 0017): rows with a tenant and no site, read and written by raw SQL only.
+  kycDocument          KycDocument?
+
+  /// The target of same tenant file keys (layout_map_preview_file_fk, spec 0009).
+  @@unique([tenantId, id])
+  @@index([createdBy])
+  @@map("stored_file")
+}

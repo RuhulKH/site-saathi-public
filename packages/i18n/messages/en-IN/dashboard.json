@@ -1,0 +1,69 @@
+{
+  "metaTitle": "Dashboard",
+  "description": "Dashboard · {builder}",
+  "counts": {
+    "title": "Plots right now",
+    "available": "Available",
+    "held": "Held",
+    "booked": "Booked",
+    "other": "Other",
+    "otherHint": "Reserved, owner share, not for sale, or blocked",
+    "total": "Total plots",
+    "share": "{percent}% of plots",
+    "loading": "Loading plot counts…",
+    "failed": "The plot counts did not load. Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "activity": {
+    "title": "Holds and bookings",
+    "description": "Newest first, live.",
+    "caption": "Holds and bookings, newest first",
+    "columns": {
+      "when": "When",
+      "buyer": "Buyer",
+      "plot": "Plot",
+      "status": "Status",
+      "booking": "Booking no.",
+      "amount": "Booking amount",
+      "receipt": "Receipt no.",
+      "open": "Open"
+    },
+    "held": "Held",
+    "notRecorded": "Not recorded",
+    "bookingStatus": {
+      "pendingApproval": "Waiting for approval",
+      "active": "Booked",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "transferred": "Transferred"
+    },
+    "openAtCounter": "Open at counter",
+    "history": "History",
+    "emptyTitle": "No holds or bookings yet",
+    "emptyDescription": "When a plot is held on the board or booked at the counter, it shows here at once.",
+    "loading": "Loading holds and bookings…",
+    "failed": "Holds and bookings did not load. Check your connection and try again.",
+    "retry": "Try again",
+    "loadMore": "Load more",
+    "sortBy": "Sort by",
+    "sortOption": "{column}, {direction, select, asc {oldest first} other {newest first}}",
+    "openBooking": "Open booking"
+  },
+  "site": {
+    "title": "Site details",
+    "loading": "Loading site details…",
+    "failed": "Site details did not load. Check your connection and try again.",
+    "status": "Status",
+    "openProfile": "{status}, open the site profile",
+    "builder": "Builder",
+    "yourRoles": "Your roles",
+    "superAdmin": "Super admin"
+  },
+  "siteStatus": {
+    "draft": "Draft",
+    "preLaunch": "Pre launch",
+    "launched": "Launched",
+    "soldOut": "Sold out",
+    "closed": "Closed"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "roles": {
+    "builderAdmin": "Builder admin",
+    "siteStaff": "Site staff",
+    "broker": "Broker",
+    "landOwner": "Land owner",
+    "accountant": "Accountant",
+    "customer": "Customer"
+  },
+  "landing": {
+    "metaTitle": "Opening your sites"
+  },
+  "picker": {
+    "metaTitle": "Choose a site",
+    "title": "Choose a site",
+    "description": "Pick the site you want to work on. You can switch sites any time from the top bar.",
+    "allTitle": "All sites",
+    "allDescription": "Every live site of every builder. Each action you take on a builder you are not a member of is logged.",
+    "builderSites": "{count, plural, one {# site} other {# sites}}",
+    "suspended": "Suspended",
+    "yourRoles": "Your roles: {roles}",
+    "superAdminAccess": "Full access as super admin",
+    "loading": "Loading sites…",
+    "loadMore": "Load more sites",
+    "loadingMore": "Loading more sites…",
+    "emptyTitle": "No sites yet",
+    "emptyDescription": "No builder has set up a site yet. Sites appear here as soon as the first one is created.",
+    "loadFailedTitle": "Sites did not load",
+    "loadFailedDescription": "Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "noAccess": {
+    "metaTitle": "No access yet",
+    "title": "No access yet",
+    "description": "You are signed in, but no builder has added you to a site yet. Ask your builder admin to add you, then check again.",
+    "accountLabel": "Ask them to add this account",
+    "checkAgain": "Check again",
+    "signOut": "Sign out"
+  },
+  "forbidden": {
+    "metaTitle": "No access",
+    "title": "You do not have access here",
+    "noRoleOnSite": "Your account has no role on this site. If you need it, ask your builder admin to add you.",
+    "noRoleOnTenant": "Your account has no role at this builder. If you need it, ask their builder admin to add you.",
+    "noPermission": "Your role on this site does not include this screen.",
+    "notOwner": "This record belongs to someone else, so it is not shown to you.",
+    "generic": "Your account cannot open this page.",
+    "reference": "Reason code for support: {code}",
+    "goToSites": "Go to my sites"
+  },
+  "suspended": {
+    "metaTitle": "Account suspended",
+    "title": "Account suspended",
+    "description": "This builder's account is suspended, so its sites are paused for now. Contact SiteSaathi support to restore access.",
+    "goToSites": "Go to my sites"
+  },
+  "notFound": {
+    "metaTitle": "Page not found",
+    "title": "Page not found",
+    "description": "This site or page does not exist, or it was removed.",
+    "goToSites": "Go to my sites"
+  },
+  "switcher": {
+    "trigger": "Switch site. Current site: {site}",
+    "currentSite": "Current site: {site}",
+    "allSites": "All sites",
+    "current": "Current site",
+    "closed": "Closed"
+  }
+}

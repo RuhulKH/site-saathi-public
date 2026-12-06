@@ -1,0 +1,468 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@source "../../../apps/**/*.{ts,tsx}";
+@source "../**/*.{ts,tsx}";
+
+/* App screens are light only; the one dark surface is the venue scope below. */
+
+/* The `/dev/ui` gallery pins interaction states with `data-preview="hover focus active"`.
+   Nothing else sets the attribute, so app screens are unaffected. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &[data-preview~="hover"] {
+    @slot;
+  }
+}
+@custom-variant focus-visible (&:focus-visible, &[data-preview~="focus"]);
+@custom-variant active (&:active, &[data-preview~="active"]);
+
+/*
+ * SiteSaathi tokens (spec 0002). Starting values come from the design board; a value changes
+ * only to pass WCAG 2.2 AA, and `bun run check:contrast` records every final ratio in
+ * `packages/ui/design.md`. Components use these tokens only, never raw hex.
+ * Contrast script rule: every color token here is a 6 digit hex or a `var()` of one.
+ */
+:root {
+  /* Brand */
+  --background: #f8fafc;
+  --foreground: #334155;
+  --heading: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #334155;
+  --popover: #ffffff;
+  --popover-foreground: #334155;
+  --primary: #1e3a8a;
+  --primary-hover: #172e6e;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  /* The board's #64748b reaches only 4.34:1 on muted fills; one OKLCH step darker passes. */
+  --muted-foreground: #607086;
+  --accent: #eff6ff;
+  --accent-foreground: #1e3a8a;
+  --border: #e2e8f0;
+  /* Control boundaries (inputs, checkboxes) need 3:1 against the page and cards. */
+  --input: #7a8699;
+  --ring: #1e3a8a;
+
+  /* Claim: only for the action that claims a plot (Reserve, Select, Book). The board's green,
+     darkened to pass AA with white text. */
+  --claim: #047857;
+  --claim-hover: #065f46;
+  --claim-foreground: #ffffff;
+
+  /* Feedback: solid, text on solid, tinted surface, and text or icon on the surface or page.
+     Warning shares Held's amber, so every warning also carries an icon and words. */
+  --destructive: #b91c1c;
+  --destructive-hover: #991b1b;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fef2f2;
+  --destructive-text: #b91c1c;
+  --warning: #f59e0b;
+  --warning-foreground: #0f172a;
+  --warning-surface: #fffbeb;
+  --warning-text: #92400e;
+  --success: #047857;
+  --success-foreground: #ffffff;
+  --success-surface: #ecfdf5;
+  --success-text: #047857;
+  --info: #1d4ed8;
+  --info-foreground: #ffffff;
+  --info-surface: #eff6ff;
+  --info-text: #1d4ed8;
+
+  /* Every plot tile and map shape draws this boundary: the green and amber fills alone do not
+     reach 3:1 against the page. */
+  --plot-outline: #475569;
+
+  /* Navy surface (sidebar, brand panels). Its scope swaps the focus ring to white. */
+  --sidebar: var(--primary);
+  --sidebar-foreground: #dbeafe;
+  --sidebar-heading: #ffffff;
+  --sidebar-muted-foreground: #bfdbfe;
+  --sidebar-accent: #2b4ba8;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2b4ba8;
+  --sidebar-ring: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1e3a8a;
+
+  /* Plot statuses: fill, pattern line color (a fixed OKLCH lightness step of 0.12 away from the
+     label color), and label color. Pattern images repeat the line color and must match
+     `PATTERN_SHAPES` in `src/lib/plot-status.ts`; `check:contrast` verifies both. */
+  --status-available: #10b981;
+  --status-available-pattern: #10b981;
+  --status-available-label: #0f172a;
+  --status-held: #f59e0b;
+  --status-held-pattern: #ffd19d;
+  --status-held-label: #0f172a;
+  --status-booked: #ef4444;
+  --status-booked-pattern: #fe8980;
+  --status-booked-label: #0f172a;
+  --status-reserved: #6b7280;
+  --status-reserved-pattern: #4a505d;
+  --status-reserved-label: #ffffff;
+  --status-owner-share: #7c3aed;
+  --status-owner-share-pattern: #5b03bc;
+  --status-owner-share-label: #ffffff;
+  --status-not-for-sale: #e2e8f0;
+  --status-not-for-sale-pattern: #fffffe;
+  --status-not-for-sale-label: #0f172a;
+  --status-blocked: #1e293b;
+  --status-blocked-pattern: #050d1d;
+  --status-blocked-label: #ffffff;
+
+  --status-held-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4' fill='none' stroke='%23FFD19D' stroke-width='2'/%3E%3C/svg%3E");
+  --status-booked-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4M-2 6l4 4M0 0l8 8M6-2l4 4' fill='none' stroke='%23FE8980' stroke-width='1.5'/%3E%3C/svg%3E");
+  --status-reserved-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M4 2.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z' fill='%234A505D'/%3E%3C/svg%3E");
+  --status-owner-share-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M3 0h2v8H3z' fill='%235B03BC'/%3E%3C/svg%3E");
+  --status-not-for-sale-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M0 0l14 14M-2 12l4 4M12-2l4 4' fill='none' stroke='%23FFFFFE' stroke-width='2'/%3E%3C/svg%3E");
+  --status-blocked-pattern-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 3h8v2H0z' fill='%23050D1D'/%3E%3C/svg%3E");
+
+  /* Charts stay untouched until the live dashboard (#26) designs them. */
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
+
+  /* Shape: 8px controls, 12px cards and sheets. */
+  --radius: 0.5rem;
+}
+
+/* Navy surfaces: the sidebar and brand panels. Text and the focus ring turn light. */
+[data-surface="navy"] {
+  --foreground: var(--sidebar-foreground);
+  --heading: var(--sidebar-heading);
+  --muted-foreground: var(--sidebar-muted-foreground);
+  --border: var(--sidebar-border);
+  --ring: var(--sidebar-ring);
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+/* The dark venue scope: only the launch display container (#25) sets `data-theme="venue"`.
+   App screens never use it. Status fills stay the same; outline and text are measured again. */
+[data-theme="venue"] {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --heading: #ffffff;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --popover: #1e293b;
+  --popover-foreground: #f8fafc;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #334155;
+  --ring: #ffffff;
+  --plot-outline: #94a3b8;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), "Noto Sans Devanagari", "Noto Sans Gujarati", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-heading: var(--heading);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-claim: var(--claim);
+  --color-claim-hover: var(--claim-hover);
+  --color-claim-foreground: var(--claim-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-destructive-text: var(--destructive-text);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-text: var(--warning-text);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-surface: var(--success-surface);
+  --color-success-text: var(--success-text);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-surface: var(--info-surface);
+  --color-info-text: var(--info-text);
+
+  --color-plot-outline: var(--plot-outline);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-heading: var(--sidebar-heading);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+
+  --color-status-available: var(--status-available);
+  --color-status-held: var(--status-held);
+  --color-status-booked: var(--status-booked);
+  --color-status-reserved: var(--status-reserved);
+  --color-status-owner-share: var(--status-owner-share);
+  --color-status-not-for-sale: var(--status-not-for-sale);
+  --color-status-blocked: var(--status-blocked);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+@theme {
+  /* Type: 16px body, 14px secondary (smallest normal text), 12px legal fine print only,
+     18/20/24/30px headings (Tailwind's lg, xl, 2xl, 3xl), and the 40px amount display. */
+  --text-amount: 2.5rem;
+  --text-amount--line-height: 1.1;
+  --text-amount--font-weight: 700;
+
+  /* Minimum hit area for every interactive element (inline paragraph links excepted). */
+  --spacing-hit: 3rem;
+
+  /* Soft single layer shadows. */
+  --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.08);
+  --shadow-overlay: 0 12px 32px -4px rgb(15 23 42 / 0.18);
+
+  /* Phone under 768px, tablet 768px to 1279px, desktop 1280px and up. */
+  --breakpoint-md: 48rem;
+  --breakpoint-xl: 80rem;
+
+  /* The OTP input's fake caret. */
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+/* A status presentation sets `data-plot-status`; `plot-surface` paints its fill, pattern, and
+   label color. Patterns are cached SVG tiles, cheap to paint on hundreds of tiles. */
+[data-plot-status="available"] {
+  --plot-fill: var(--status-available);
+  --plot-pattern: none;
+  --plot-label: var(--status-available-label);
+}
+[data-plot-status="held"] {
+  --plot-fill: var(--status-held);
+  --plot-pattern: var(--status-held-pattern-image);
+  --plot-label: var(--status-held-label);
+}
+[data-plot-status="booked"] {
+  --plot-fill: var(--status-booked);
+  --plot-pattern: var(--status-booked-pattern-image);
+  --plot-label: var(--status-booked-label);
+}
+[data-plot-status="reserved"] {
+  --plot-fill: var(--status-reserved);
+  --plot-pattern: var(--status-reserved-pattern-image);
+  --plot-label: var(--status-reserved-label);
+}
+[data-plot-status="owner_share"] {
+  --plot-fill: var(--status-owner-share);
+  --plot-pattern: var(--status-owner-share-pattern-image);
+  --plot-label: var(--status-owner-share-label);
+}
+[data-plot-status="not_for_sale"] {
+  --plot-fill: var(--status-not-for-sale);
+  --plot-pattern: var(--status-not-for-sale-pattern-image);
+  --plot-label: var(--status-not-for-sale-label);
+}
+[data-plot-status="blocked"] {
+  --plot-fill: var(--status-blocked);
+  --plot-pattern: var(--status-blocked-pattern-image);
+  --plot-label: var(--status-blocked-label);
+}
+
+@utility plot-surface {
+  background-color: var(--plot-fill);
+  background-image: var(--plot-pattern);
+  color: var(--plot-label);
+  border: 1.5px solid var(--plot-outline);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* Forced colors (Windows high contrast): fills and patterns give way to system colors, so tiles
+   keep a system colored outline and components show the status letter (`forced-colors:inline`). */
+@media (forced-colors: active) {
+  /* Chrome keeps url() backgrounds in this mode; pattern lines would cross the system colored
+     text, so they go and the letter carries the status. */
+  [data-plot-status] {
+    border-color: CanvasText;
+    background-image: none;
+  }
+  [data-plot-status][aria-pressed="true"],
+  [data-plot-status][aria-selected="true"] {
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* Focus ring with 3:1 against its surroundings: navy on light surfaces, white on navy surfaces
+   and the venue scope (those scopes swap `--ring`). */
+@utility focus-ring {
+  &:focus-visible,
+  &[data-preview~="focus"] {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Grows the clickable box to at least 48 by 48 without changing the visible size (AC-3). */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: var(--spacing-hit);
+    min-height: var(--spacing-hit);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* The phone bottom bar's height (64px plus the safe area), so toasts sit above it. */
+@media (width < 48rem) {
+  body:has([data-slot="app-shell"]) {
+    --app-bottom-bar: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Toasts: the dismiss button sits inside the top right corner with a 48px hit area. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  padding-right: 3.5rem;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  left: auto;
+  right: 0.5rem;
+  top: 50%;
+  width: 2rem;
+  height: 2rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  background: var(--muted);
+  color: var(--heading);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Receipts print on one A5 portrait page (AC-9); `ReceiptLayout` opts in with `page: receipt`. */
+@page receipt {
+  size: A5 portrait;
+  margin: 10mm;
+}
+/* The whole document takes the receipt page while one is on screen: a change of page name
+   between boxes would force a page break, and stray app elements would spill onto page two. */
+body:has([data-slot="receipt"]) {
+  page: receipt;
+}
+/* On paper the receipt stands alone (spec 0011, AC-13): whatever else `main` shows drops out, and the boxes around
+   the receipt (grids, cards, padding) flatten, so a screen that shows one among its cards prints just the receipt,
+   full width. Unlayered, so it beats the utilities; a `hidden` tab panel stays hidden (preflight's `!important`). */
+@media print {
+  body:has([data-slot="receipt"])
+    main
+    :not([data-slot="receipt"], [data-slot="receipt"] *, :has([data-slot="receipt"])) {
+    display: none;
+  }
+  body:has([data-slot="receipt"]) main :has([data-slot="receipt"]) {
+    display: contents;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--heading);
+  }
+}
+
+/* Animations stop or shorten when the device asks for reduced motion (AC-3). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,324 @@
+// Bookings (spec 0003). Stateful: never deleted; the status moves instead.
+
+enum BookingStatus {
+  pending_approval
+  active
+  completed
+  cancelled
+  transferred
+}
+
+model Booking {
+  id                String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  siteId            String        @map("site_id") @db.Uuid
+  plotId            String        @map("plot_id") @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  number            String
+  status            BookingStatus @default(active)
+  /// Never changes after creation; a price change reaches the buyer only through a transfer or swap (#39).
+  totalPaise        BigInt        @map("total_paise")
+  /// The price before discount, premiums and charges included. Every booking from #11 on carries it.
+  listPricePaise    BigInt?       @map("list_price_paise")
+  discountPaise     BigInt        @default(0) @map("discount_paise")
+  /// The breakup it was sold at (priceSnapshotSchema). Null only on bookings made before #11.
+  priceSnapshot     Json?         @map("price_snapshot")
+  /// The version it was priced with (spec 0010). Every booking from #11 on carries it (booking_priced).
+  priceListId       String?       @map("price_list_id") @db.Uuid
+  /// Set exactly when discount_paise is above zero (booking_discount_reason). Never logged.
+  discountReason    String?       @map("discount_reason")
+  brokerId          String?       @map("broker_id")
+  /// The land owner this sale is credited to, when the plot was Owner share (spec 0014, AC-17).
+  siteOwnerId       String?       @map("site_owner_id") @db.Uuid
+  bookedBy          String        @map("booked_by")
+  bookedAt          DateTime      @default(now()) @map("booked_at") @db.Timestamptz(3)
+  agreementSignedAt DateTime?     @map("agreement_signed_at") @db.Timestamptz(3)
+  noDuesIssuedAt    DateTime?     @map("no_dues_issued_at") @db.Timestamptz(3)
+  cancelledAt       DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  /// The booking this one replaced in a transfer or swap.
+  previousBookingId String?       @map("previous_booking_id") @db.Uuid
+  /// Up by one on every co applicant or nominee change (spec 0017), the save token those edits send.
+  partiesVersion    Int           @default(0) @map("parties_version")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?       @map("created_by")
+  updatedBy         String?       @map("updated_by")
+
+  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plot            Plot                 @relation(fields: [tenantId, siteId, plotId], references: [tenantId, siteId, id], onDelete: Restrict)
+  customer        Customer             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  broker          User?                @relation("BookingBroker", fields: [brokerId], references: [id], onDelete: Restrict)
+  previousBooking Booking?             @relation("BookingChain", fields: [tenantId, previousBookingId], references: [tenantId, id], onDelete: Restrict)
+  nextBookings    Booking[]            @relation("BookingChain")
+  payments        Payment[]
+  /// The hold this booking converted, when it came from one (spec 0005).
+  hold            Hold?
+  priceList       PriceList?           @relation(fields: [tenantId, siteId, priceListId], references: [tenantId, siteId, id], onDelete: Restrict, map: "booking_price_list_fk")
+  siteOwner       SiteOwner?           @relation(fields: [tenantId, siteId, siteOwnerId], references: [tenantId, siteId, id], onDelete: Restrict, map: "booking_site_owner_fk")
+  /// Spec 0011: its plan history, schedule, and the allocations into it.
+  plans           BookingPlan[]
+  installments    Installment[]
+  allocations     PaymentAllocation[]
+  /// Spec 0017: the other people on the booking.
+  coApplicants    BookingCoApplicant[]
+  nominees        BookingNominee[]
+
+  @@unique([tenantId, id])
+  /// The target of the plan, installment, and allocation keys (spec 0011): the row is in the booking's site.
+  @@unique([tenantId, siteId, id], map: "booking_tenant_site_id_key")
+  /// The target of payment's booking key: the booking is in the payment's site and for its customer.
+  @@unique([tenantId, siteId, customerId, id])
+  @@unique([tenantId, number])
+  /// At most one live booking per plot. Checked at once, so a transfer or swap updates the old booking first.
+  @@unique([plotId], map: "booking_live_plot_key", where: raw("status = ANY (ARRAY['pending_approval'::\"BookingStatus\", 'active'::\"BookingStatus\", 'completed'::\"BookingStatus\"])"))
+  @@index([tenantId, siteId, bookedAt])
+  @@index([customerId])
+  @@map("booking")
+}
+
+// Holds (spec 0005): a plot kept for one buyer until it is booked or released. Stateful: never
+// deleted; the status moves. #18 adds timers, the token amount, and broker holds on top.
+
+enum HoldKind {
+  manual
+  launch_selection
+}
+
+enum HoldStatus {
+  active
+  converted
+  released
+  /// Reserved for #18's timers.
+  expired
+}
+
+enum HoldReleaseReason {
+  buyer_changed_mind
+  no_cash
+  entered_by_mistake
+  other
+  released_by_customer
+}
+
+/// A plot is `held` exactly when it has one active hold. CHECKs (hold_token_nonnegative,
+/// hold_ended_matches_status, hold_release_reason_matches, hold_other_needs_note,
+/// hold_booking_matches) and the hold_audit and hold_stamp_actor triggers live in the migration SQL.
+model Hold {
+  id            String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  siteId        String             @map("site_id") @db.Uuid
+  plotId        String             @map("plot_id") @db.Uuid
+  customerId    String             @map("customer_id") @db.Uuid
+  /// #7 writes only `manual`.
+  kind          HoldKind           @default(manual)
+  /// The actor user id (the customer or staff); no foreign key, like every actor stamp.
+  heldBy        String             @map("held_by")
+  /// Null until #17.
+  brokerId      String?            @map("broker_id")
+  /// The linked token payment's amount, written in its transaction; 0 with none (spec 0016).
+  tokenPaise    BigInt             @default(0) @map("token_paise")
+  /// Spec 0016: set by every insert, moved only later (a token, an extension), never cleared. Every active hold has one
+  /// (hold_active_has_expiry); holds that ended before #18 keep null.
+  expiresAt     DateTime?          @map("expires_at") @db.Timestamptz(3)
+  status        HoldStatus         @default(active)
+  /// Postgres now() when it stops being active.
+  endedAt       DateTime?          @map("ended_at") @db.Timestamptz(3)
+  endedBy       String?            @map("ended_by")
+  releaseReason HoldReleaseReason? @map("release_reason")
+  releaseNote   String?            @map("release_note")
+  bookingId     String?            @map("booking_id") @db.Uuid
+  /// The list in force when the hold began, set by hold_price_list_fill and frozen (spec 0010, AC-12).
+  priceListId   String?            @map("price_list_id") @db.Uuid
+  /// The set aside status the plot left (spec 0014): every path that ends the hold returns the plot to it.
+  restoreStatus PlotStatus?        @map("restore_status")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?            @map("created_by")
+  updatedBy     String?            @map("updated_by")
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site       Site            @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  plot       Plot            @relation(fields: [tenantId, siteId, plotId], references: [tenantId, siteId, id], onDelete: Restrict)
+  customer   Customer        @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  broker     User?           @relation("HoldBroker", fields: [brokerId], references: [id], onDelete: Restrict)
+  booking    Booking?        @relation(fields: [tenantId, bookingId], references: [tenantId, id], onDelete: Restrict)
+  priceList  PriceList?      @relation(fields: [tenantId, siteId, priceListId], references: [tenantId, siteId, id], onDelete: Restrict, map: "hold_price_list_fk")
+  /// The approved request this hold came from (spec 0014).
+  request    Request?
+  /// Spec 0016: the token taken for it (at most one, payment_hold_token_key) and an admin's extensions.
+  tokens     Payment[]       @relation("HoldToken")
+  extensions HoldExtension[]
+
+  @@unique([tenantId, id])
+  /// One hold per booking. Keyed with tenant_id, as Prisma requires for the 0..1 relation; booking ids are unique anyway.
+  @@unique([tenantId, bookingId])
+  /// Spec 0016: targets of the token payment's and the extension's composite keys (same site, same buyer).
+  @@unique([tenantId, siteId, id], map: "hold_tenant_site_id_key")
+  @@unique([tenantId, siteId, customerId, id], map: "hold_tenant_site_customer_id_key")
+  /// At most one active hold per plot.
+  @@unique([plotId], map: "hold_active_plot_key", where: raw("status = 'active'::\"HoldStatus\""))
+  @@index([tenantId, siteId, status, createdAt])
+  @@index([customerId, status])
+  /// Spec 0016: the minute sweep's due holds, and the broker cap's count.
+  @@index([expiresAt], map: "hold_active_expiry_idx", where: raw("status = 'active'::\"HoldStatus\""))
+  @@index([siteId, brokerId], map: "hold_active_broker_idx", where: raw("status = 'active'::\"HoldStatus\" AND broker_id IS NOT NULL"))
+  @@map("hold")
+}
+
+/// Spec 0016: a builder admin's Extend of an active hold, with its note. Ledger class: never updated or deleted
+/// (hold_extension_immutable); the CHECKs hold_extension_later and hold_extension_note live in the migration SQL.
+model HoldExtension {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  siteId        String   @map("site_id") @db.Uuid
+  holdId        String   @map("hold_id") @db.Uuid
+  fromExpiresAt DateTime @map("from_expires_at") @db.Timestamptz(3)
+  toExpiresAt   DateTime @map("to_expires_at") @db.Timestamptz(3)
+  note          String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?  @map("created_by")
+  updatedBy     String?  @map("updated_by")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site   Site   @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  hold   Hold   @relation(fields: [tenantId, siteId, holdId], references: [tenantId, siteId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([holdId, createdAt])
+  @@map("hold_extension")
+}
+
+// Requests (spec 0014): one shared table for what a role asks and an approver decides. #16 adds the first type,
+// a request for a Reserved or Owner share plot; #35, #38, #39, and #40 add theirs. Stateful: never deleted; only the
+// status moves, and every status but open is final.
+
+enum RequestType {
+  reserved_plot_booking
+}
+
+enum RequestStatus {
+  open
+  approved
+  rejected
+  withdrawn
+}
+
+/// Why the system closed an open request (a person's rejection has none).
+enum RequestCloseReason {
+  another_approved
+  plot_changed
+}
+
+/// CHECKs (request_reserved_plot_shape, request_decided_matches_status, request_approved_has_hold,
+/// request_close_reason_system, request_reject_reason, request_note_length, request_decision_note_length) and the
+/// request_audit and request_stamp_actor triggers live in the migration SQL.
+model Request {
+  id           String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  siteId       String              @map("site_id") @db.Uuid
+  type         RequestType
+  status       RequestStatus       @default(open)
+  plotId       String?             @map("plot_id") @db.Uuid
+  /// The buyer.
+  customerId   String?             @map("customer_id") @db.Uuid
+  /// The owner who may decide it, fixed when sent: the plot's owner on an Owner share plot. Empty means any owner
+  /// with "Can approve reserved plot requests" on.
+  siteOwnerId  String?             @map("site_owner_id") @db.Uuid
+  /// The hold an approval made.
+  holdId       String?             @map("hold_id") @db.Uuid
+  /// The sender, when they sent as a broker: credited on the hold and the booking.
+  brokerId     String?             @map("broker_id")
+  /// The sender's note, up to 500 characters.
+  note         String?
+  /// The actor user id; no foreign key, like every actor stamp.
+  requestedBy  String              @map("requested_by")
+  /// Empty on a system close.
+  decidedBy    String?             @map("decided_by")
+  decidedAt    DateTime?           @map("decided_at") @db.Timestamptz(3)
+  /// A rejection's reason (5 to 500 characters), or an approval's optional note.
+  decisionNote String?             @map("decision_note")
+  closeReason  RequestCloseReason? @map("close_reason")
+  /// Type specific extras; empty for reserved_plot_booking.
+  payload      Json                @default("{}")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?             @map("created_by")
+  updatedBy    String?             @map("updated_by")
+
+  site      Site       @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  plot      Plot?      @relation(fields: [tenantId, siteId, plotId], references: [tenantId, siteId, id], onDelete: Restrict)
+  customer  Customer?  @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  siteOwner SiteOwner? @relation(fields: [tenantId, siteId, siteOwnerId], references: [tenantId, siteId, id], onDelete: Restrict, map: "request_site_owner_fk")
+  hold      Hold?      @relation(fields: [tenantId, holdId], references: [tenantId, id], onDelete: Restrict)
+  broker    User?      @relation("RequestBroker", fields: [brokerId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  /// One request per hold. Keyed with tenant_id, as Prisma requires for the 0..1 relation; hold ids are unique anyway.
+  @@unique([tenantId, holdId])
+  /// At most one open request per buyer per plot.
+  @@unique([plotId, customerId], map: "request_open_plot_buyer_key", where: raw("((status = 'open'::\"RequestStatus\") AND (type = 'reserved_plot_booking'::\"RequestType\"))"))
+  /// The Requests screen: a site's requests by status, oldest first.
+  @@index([tenantId, siteId, status, createdAt])
+  /// The buyer's open requests on a site (the cap of 3).
+  @@index([customerId, status])
+  @@index([requestedBy])
+  /// Closing a plot's open requests.
+  @@index([plotId, status])
+  @@map("request")
+}
+
+// Broker allocation (spec 0015): which brokers may sell a plot. Stateful: rows end, never deleted, and an ended row
+// never changes again. Live means ended_at IS NULL AND (expires_at IS NULL OR expires_at > now()); every read and
+// access check adds it, so a row past its expiry is not live even before the minute sweep ends it.
+
+enum AllocationEndReason {
+  /// Remove from broker.
+  removed
+  /// An Exclusive save to another broker.
+  replaced
+  /// Past expires_at: ended by the minute sweep, or by a write path that found it first.
+  expired
+  /// The broker's membership of the site ended (site_member_end_allocations).
+  broker_left
+  /// A map publish removed the plot (plot_end_allocations).
+  plot_removed
+}
+
+/// The broker_allocation_end_fields CHECK, the deferred broker_allocation_one_mode constraint trigger, the
+/// site_member_end_allocations and plot_end_allocations triggers, and the audit and stamp triggers live in the
+/// migration SQL.
+model BrokerAllocation {
+  id        String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String               @map("tenant_id") @db.Uuid
+  siteId    String               @map("site_id") @db.Uuid
+  plotId    String               @map("plot_id") @db.Uuid
+  /// A live `broker` site member when written.
+  brokerId  String               @map("broker_id")
+  /// A plot's live rows are one exclusive row or only shared ones (broker_allocation_one_mode, at commit).
+  exclusive Boolean
+  /// At least 15 minutes after the write that sets it (checked by the service).
+  expiresAt DateTime?            @map("expires_at") @db.Timestamptz(3)
+  endedAt   DateTime?            @map("ended_at") @db.Timestamptz(3)
+  /// Empty when the system ends it (the expiry sweep).
+  endedBy   String?              @map("ended_by")
+  endReason AllocationEndReason? @map("end_reason")
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?              @map("created_by")
+  updatedBy String?              @map("updated_by")
+
+  site   Site  @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  plot   Plot  @relation(fields: [tenantId, siteId, plotId], references: [tenantId, siteId, id], onDelete: Restrict)
+  broker User  @relation("BrokerAllocationBroker", fields: [brokerId], references: [id], onDelete: Restrict)
+  ender  User? @relation("BrokerAllocationEnder", fields: [endedBy], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  /// At most one live row per plot and broker.
+  @@unique([plotId, brokerId], map: "broker_allocation_live_unique", where: raw("(ended_at IS NULL)"))
+  /// The access rule, My plots, and the Broker filter counts.
+  @@index([siteId, brokerId], map: "broker_allocation_site_broker_live", where: raw("(ended_at IS NULL)"))
+  /// A plot's live rows (the panel, the planner, the plot and membership end triggers).
+  @@index([plotId], map: "broker_allocation_plot_live", where: raw("(ended_at IS NULL)"))
+  @@map("broker_allocation")
+}

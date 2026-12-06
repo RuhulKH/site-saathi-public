@@ -1,0 +1,81 @@
+# Feature #2: lint, format, type checks, unit tests, and the contrast check on every push and pull
+# request; Ruff for the plan processor; the Postgres tests against the same Postgres image as dev.
+name: CI
+
+# Every branch push; a pull request shows the checks of its head commit.
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # No git hooks on the runner.
+  HUSKY: "0"
+  # varlock validates these when Prisma generates its client and Next generates route types. Nothing
+  # connects in the checks job; the Postgres job points them at its own database.
+  DATABASE_URL: postgresql://site_saathi_app:app_password@localhost:5432/site-saathi
+  MIGRATE_DATABASE_URL: postgresql://site_saathi_owner:owner_password@localhost:5432/site-saathi
+  SERVER_URL: http://localhost:3000
+  APP_URL: http://localhost:8080
+
+jobs:
+  checks:
+    name: Lint, types, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Format
+        run: bun run format:check
+      - name: Lint
+        run: bun run lint
+      - name: Route types
+        run: bunx next typegen
+        working-directory: apps/web
+      - name: Type check
+        run: bun run check-types
+      - name: Unit tests
+        run: bunx vitest run --project i18n --project ui --project ui-scripts --project db --project api --project server --project worker --project web
+      - name: Contrast
+        run: bun run check:contrast
+        working-directory: packages/ui
+
+  processor:
+    name: Ruff (plan processor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/plan-processor
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv publishes full versions only, no moving major tag.
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Lint
+        run: uv run --locked --only-group dev ruff check .
+      - name: Format
+        run: uv run --locked --only-group dev ruff format --check .
+
+  postgres:
+    name: Postgres tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start Postgres
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Prisma client
+        run: bun run db:generate
+      - name: Postgres tests
+        run: bunx vitest run --project db-postgres

@@ -1,0 +1,288 @@
+{
+  "gallery": {
+    "metaTitle": "UI gallery",
+    "eyebrow": "Development only",
+    "title": "UI foundation gallery",
+    "description": "Every foundation component in every state, built from the tokens in globals.css. Resize below 768px to see the phone layouts.",
+    "contents": "On this page",
+    "sections": {
+      "foundations": "Foundations",
+      "actions": "Actions",
+      "inputs": "Inputs",
+      "liveForm": "Form kit, live",
+      "dataViews": "Data views",
+      "tiles": "500 plot tiles",
+      "overlays": "Overlays",
+      "shell": "App shell",
+      "status": "Status and money"
+    },
+    "states": {
+      "default": "Default",
+      "hover": "Hover",
+      "focus": "Focus",
+      "disabled": "Disabled",
+      "loading": "Loading",
+      "empty": "Empty",
+      "filled": "Filled",
+      "error": "Error",
+      "populated": "Populated",
+      "light": "Light",
+      "venue": "Venue",
+      "forcedColors": "Forced colors (simulated)"
+    }
+  },
+  "foundations": {
+    "colors": "Colors",
+    "colorGroups": {
+      "brand": "Brand",
+      "actions": "Actions",
+      "feedback": "Feedback",
+      "plot": "Plot outline and navy surface"
+    },
+    "type": "Type",
+    "typeSamples": {
+      "amount": "Amount display, 40px bold",
+      "h1": "Page title, 30px",
+      "h2": "Section, 24px",
+      "h3": "Card title, 18px",
+      "body": "Body text, 16px. Counter staff read this in daylight on a tablet.",
+      "secondary": "Secondary text, 14px, the smallest normal text.",
+      "legal": "Legal fine print, 12px, only for terms on receipts."
+    },
+    "shape": "Shape and space",
+    "shapeSamples": {
+      "control": "8px radius, controls",
+      "card": "12px radius, cards and sheets",
+      "hit": "48px minimum hit area"
+    }
+  },
+  "actions": {
+    "variants": {
+      "default": "Primary",
+      "claim": "Claim",
+      "secondary": "Secondary",
+      "outline": "Outline",
+      "ghost": "Ghost",
+      "destructive": "Destructive",
+      "link": "Link"
+    },
+    "labels": {
+      "default": "Save booking",
+      "claim": "Book plot",
+      "secondary": "Add note",
+      "outline": "Export",
+      "ghost": "Cancel",
+      "destructive": "Release hold",
+      "link": "View ledger",
+      "loading": "Saving…"
+    },
+    "sizes": "Sizes",
+    "sizeLabels": {
+      "sm": "Small, 48px hit area",
+      "default": "Default",
+      "lg": "Large"
+    },
+    "icons": "Icon buttons",
+    "iconLabels": {
+      "search": "Search plots",
+      "print": "Print receipt",
+      "filter": "Filter list"
+    },
+    "menu": "Dropdown menu",
+    "menuTrigger": "Plot actions",
+    "menuItems": {
+      "view": "View details",
+      "hold": "Hold for 30 minutes",
+      "release": "Release plot"
+    },
+    "tabs": "Tabs",
+    "tabItems": {
+      "map": "Map",
+      "list": "List",
+      "ledger": "Ledger"
+    },
+    "tabPanels": {
+      "map": "The live plot map shows here.",
+      "list": "Plots as a list, sorted by number.",
+      "ledger": "Every receipt for this site."
+    }
+  },
+  "inputs": {
+    "rows": {
+      "input": "Buyer name",
+      "textarea": "Note for the counter",
+      "select": "Payment plan",
+      "checkbox": "Agreed to the booking terms",
+      "radio": "Plot facing",
+      "switch": "Send WhatsApp receipt",
+      "phone": "Mobile number",
+      "otp": "One time code",
+      "money": "Booking amount",
+      "date": "Booking date"
+    },
+    "errors": {
+      "input": "Enter the buyer's full name.",
+      "textarea": "Keep the note under 200 characters.",
+      "select": "Choose a payment plan.",
+      "checkbox": "The buyer must agree before booking.",
+      "radio": "Choose the plot facing.",
+      "switch": "WhatsApp is not set up for this site yet.",
+      "phone": "Enter a 10 digit mobile number starting with 6, 7, 8, or 9.",
+      "otp": "Enter all 6 digits.",
+      "money": "Enter the amount received.",
+      "date": "Choose the booking date."
+    },
+    "placeholders": {
+      "select": "Choose a plan",
+      "date": "Pick a date"
+    },
+    "plans": {
+      "full": "Full payment",
+      "installments": "Installments"
+    },
+    "facings": {
+      "east": "East facing",
+      "north": "North facing"
+    },
+    "filled": {
+      "input": "Suresh Patel",
+      "textarea": "Buyer will bring the balance on Monday."
+    }
+  },
+  "liveForm": {
+    "description": "Try the rules: paste +91 98765-43210 into the mobile number, or ₹1,25,000.5 into the amount. The mobile number checks itself when you leave the field.",
+    "submit": "Check values",
+    "reset": "Reset",
+    "result": "What the form emits",
+    "nothingYet": "Submit the form to see the values.",
+    "fields": {
+      "name": "Buyer name",
+      "phone": "Mobile number",
+      "amount": "Booking amount",
+      "date": "Booking date",
+      "otp": "One time code",
+      "terms": "Agreed to the booking terms"
+    },
+    "hints": {
+      "phone": "Shown as 98765 43210; stored as 10 digits.",
+      "amount": "Stored in whole paise."
+    },
+    "errors": {
+      "name": "Enter the buyer's full name.",
+      "phone": "Enter a 10 digit mobile number starting with 6, 7, 8, or 9.",
+      "amount": "Enter an amount above ₹0.",
+      "date": "Choose the booking date.",
+      "otp": "Enter all 6 digits.",
+      "terms": "The buyer must agree before booking."
+    },
+    "calendar": {
+      "previous": "Previous month",
+      "next": "Next month"
+    }
+  },
+  "dataViews": {
+    "table": "Bookings table",
+    "tableCaption": "Bookings at Sai Enclave",
+    "buyers": "Buyer list",
+    "legend": "Status legend",
+    "tileGrid": "Plot tile grid",
+    "sortBy": "Sort by",
+    "sortOption": "{column}, {direction, select, asc {lowest first} other {highest first}}",
+    "columns": {
+      "plot": "Plot",
+      "buyer": "Buyer",
+      "status": "Status",
+      "total": "Total price",
+      "paid": "Paid",
+      "bookedOn": "Booked on"
+    },
+    "emptyTitle": "No bookings yet",
+    "emptyDescription": "Bookings appear here as soon as the counter records the first one.",
+    "emptyBuyersTitle": "No buyers yet",
+    "emptyBuyersDescription": "Buyers appear here once they register or book.",
+    "emptyLegendTitle": "No plots on this map",
+    "emptyLegendDescription": "Publish the site map to see plot statuses.",
+    "errorTitle": "Could not load this list",
+    "errorDescription": "Check the connection and try again. Nothing was changed.",
+    "retry": "Try again"
+  },
+  "tiles": {
+    "description": "Five hundred status board tiles. Tap one to select it. Used for the low end phone scroll check.",
+    "selected": "Selected plot: {number}",
+    "noneSelected": "No plot selected"
+  },
+  "overlays": {
+    "dialog": "Dialog",
+    "dialogTrigger": "Confirm booking",
+    "dialogTitle": "Book plot 45 for Suresh Patel?",
+    "dialogDescription": "The plot is held for you. Booking records the cash and prints the receipt.",
+    "dialogConfirm": "Book plot",
+    "dialogCancel": "Go back",
+    "sheet": "Sheet",
+    "sheetTrigger": "Plot details, responsive",
+    "sheetBottomTrigger": "Plot details, bottom only",
+    "sheetTitle": "Plot 45",
+    "sheetDescription": "East facing corner plot near the main road.",
+    "sheetAction": "Reserve plot",
+    "tooltip": "Tooltip",
+    "tooltipTrigger": "Search plots",
+    "tooltipContent": "Search by plot number or buyer",
+    "toast": "Toast",
+    "toastSuccess": "Show success",
+    "toastError": "Show error",
+    "toastInfo": "Show info",
+    "toastSuccessText": "Receipt 1042 saved",
+    "toastErrorText": "Could not reach the server. Your entry is saved on this device.",
+    "toastInfoText": "Plot 32 is now held for 30 minutes"
+  },
+  "shell": {
+    "description": "The shell switches with CSS media queries, so each frame below loads its own width.",
+    "phone": "Phone, 390px: bottom bar and More sheet",
+    "tablet": "Tablet, 820px: icon rail",
+    "desktop": "Desktop, 1280px: navy sidebar",
+    "role": "Phone, signed in as a broker: fewer items",
+    "frameTitle": "App shell preview at {width}px",
+    "demoTitle": "Sai Enclave",
+    "demoDescription": "Launch on 2 Nov 2026 · 200 plots",
+    "demoCard": "Today at the counter",
+    "items": {
+      "dashboard": "Dashboard",
+      "map": "Site map",
+      "bookings": "Bookings",
+      "buyers": "Buyers",
+      "collections": "Collections",
+      "brokers": "Brokers",
+      "reports": "Reports",
+      "settings": "Settings"
+    }
+  },
+  "status": {
+    "badges": "Status badges",
+    "tiles": "Plot tiles",
+    "money": "Money, dates, and areas",
+    "moneyRows": {
+      "full": "Full",
+      "fullPaise": "Full, with paise",
+      "short": "Short (tiles only)",
+      "receipt": "Receipt",
+      "negative": "Reversal",
+      "date": "Date and time",
+      "area": "Area",
+      "phone": "Phone"
+    },
+    "amount": "Amount display",
+    "liveAlert": "Live alert",
+    "receipt": "Receipt",
+    "receiptPrint": "Open the print page",
+    "receiptHint": "Prints on one A5 page with no app chrome."
+  },
+  "events": {
+    "title": "Live events (development)",
+    "siteId": "Site id",
+    "instructions": "Sign in first, then paste the id of a site you have a role on (the stream needs <code>map.view</code>). Publish with <code>bun run publish-test-event {siteId}</code> in <code>apps/worker</code>.",
+    "syncs": "Snapshot refetches: {count}",
+    "received": "Events received: {count}",
+    "eventLine": "{receivedAt} {type} (sent {at})",
+    "siteIdPlaceholder": "siteId"
+  }
+}

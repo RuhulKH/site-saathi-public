@@ -1,0 +1,13 @@
+{
+  "appName": "SiteSaathi",
+  "appDescription": "Plot booking, launch day selection, and payment tracking for land subdivision sites.",
+  "titleTemplate": "%s · SiteSaathi",
+  "skipToContent": "Skip to main content",
+  "close": "Close",
+  "notifications": "Notifications",
+  "units": {
+    "sqFt": "sq ft"
+  },
+  "loadFailed": "Something did not load. Check your connection and try again.",
+  "retry": "Try again"
+}

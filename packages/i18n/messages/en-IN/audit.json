@@ -1,0 +1,400 @@
+{
+  "page": {
+    "plot": {
+      "metaTitle": "Plot history",
+      "title": "Plot history",
+      "description": "Every change to this plot, its holds, and its bookings, newest first."
+    },
+    "booking": {
+      "metaTitle": "Booking history",
+      "title": "Booking history",
+      "description": "Every change to this booking, the hold it came from, and its payments, newest first."
+    },
+    "payment": {
+      "metaTitle": "Payment history",
+      "title": "Payment history",
+      "description": "Every change to this payment, its reversal, and its reprints, newest first."
+    },
+    "site": {
+      "metaTitle": "Site history",
+      "title": "Site history",
+      "description": "Every change to this site's status, record, approvals, and owners, newest first."
+    }
+  },
+  "record": {
+    "plot": "Plot {label}",
+    "booking": "Booking {label}",
+    "payment": "Receipt {label}",
+    "site": "{label}",
+    "paymentWithoutReceipt": "Reversal entry",
+    "removed": "Removed",
+    "shown": "{count, plural, one {# entry shown} other {# entries shown}}"
+  },
+  "list": {
+    "label": "History entries, newest first",
+    "loading": "Loading history…",
+    "loadMore": "Load older entries",
+    "loadingMore": "Loading older entries…",
+    "end": "That is the whole history. Nothing is older.",
+    "emptyTitle": "No history yet",
+    "emptyDescription": "Changes to this record appear here as soon as someone makes one.",
+    "failedTitle": "History did not load",
+    "failedDescription": "Check your connection and try again.",
+    "retry": "Try again"
+  },
+  "about": {
+    "title": "How this history works",
+    "whoTitle": "Who and when",
+    "whoDescription": "Each entry names the person or the system that made the change, with the time in India time.",
+    "permanentTitle": "Permanent",
+    "permanentDescription": "Nobody can edit or delete an entry, not even with the database password. A sealed copy is checked against it every night.",
+    "viewsTitle": "Opening it is recorded",
+    "viewsDescription": "Each time someone opens a history, a view entry is added, so looking at a record is on the record too."
+  },
+  "what": {
+    "plot": {
+      "insert": "Plot added",
+      "update": "Plot changed",
+      "delete": "Plot deleted"
+    },
+    "booking": {
+      "insert": "Booking created",
+      "update": "Booking changed",
+      "delete": "Booking deleted"
+    },
+    "payment": {
+      "insert": "Payment recorded",
+      "update": "Payment changed",
+      "delete": "Payment deleted"
+    },
+    "hold": {
+      "insert": "Plot held",
+      "update": "Hold changed",
+      "delete": "Hold deleted"
+    },
+    "site": {
+      "insert": "Site created",
+      "update": "Site changed",
+      "delete": "Site deleted"
+    },
+    "siteApproval": {
+      "insert": "Approval added",
+      "update": "Approval changed",
+      "delete": "Approval deleted"
+    },
+    "siteOwner": {
+      "insert": "Owner added",
+      "update": "Owner changed",
+      "delete": "Owner deleted"
+    },
+    "reversal": "Reversal recorded",
+    "other": {
+      "insert": "Record added",
+      "update": "Record changed",
+      "delete": "Record deleted"
+    },
+    "request": {
+      "insert": "Request sent",
+      "update": "Request changed",
+      "delete": "Request deleted"
+    },
+    "brokerAllocation": {
+      "insert": "Broker allocation added",
+      "update": "Broker allocation changed",
+      "delete": "Broker allocation deleted"
+    }
+  },
+  "events": {
+    "receiptReprinted": "Receipt reprinted",
+    "auditViewed": "History viewed",
+    "accessDenied": "Access refused",
+    "accessSuperAdmin": "Super admin access",
+    "other": "Event recorded"
+  },
+  "actor": {
+    "label": "By",
+    "missingUser": "A removed user",
+    "system": "System ({name})",
+    "database": "Database login ({name})",
+    "unknown": "Unknown",
+    "superAdmin": "Super admin"
+  },
+  "subject": {
+    "approval": "Approval: {name}",
+    "owner": "Owner: {name}",
+    "request": "Request for plot {number}",
+    "allocation": "Broker allocation: {broker}",
+    "allocationEndedBy": "Ended by {name}",
+    "theSystem": "the system"
+  },
+  "why": "Action: {action}",
+  "reason": "Reason: {reason}",
+  "refused": "Refused",
+  "actions": {
+    "siteCreate": "Create site",
+    "siteEdit": "Edit site and plot map",
+    "siteSetPrices": "Set plot prices",
+    "siteChangeStatus": "Change site status",
+    "siteUpdateProfile": "Edit site profile",
+    "siteSetApprovals": "Edit site approvals",
+    "siteSetOwners": "Edit site owners",
+    "siteDelete": "Delete site",
+    "siteAutoReopen": "Site reopened when a plot freed up",
+    "plotReserve": "Reserve or unreserve plot",
+    "plotAssignBroker": "Assign plots to a broker",
+    "plotSelect": "Select plot",
+    "plotHold": "Hold plot",
+    "holdRelease": "Release hold",
+    "bookingCreate": "Book plot",
+    "bookingBookReserved": "Book a reserved plot",
+    "reservedBookingDecide": "Decide on a reserved booking",
+    "bookingCancel": "Cancel booking",
+    "bookingTransfer": "Transfer booking",
+    "paymentRecord": "Record payment",
+    "memberManage": "Manage users and roles",
+    "tenantCreate": "Create builder account",
+    "tenantSuspend": "Suspend builder account",
+    "fileUpload": "Upload file",
+    "receiptReprinted": "Reprint receipt",
+    "auditViewed": "View history",
+    "scriptSeed": "Sample data script",
+    "scriptBootstrapTenant": "Builder setup command",
+    "scriptAddCustomer": "Add customer command",
+    "jobFilesSweep": "File clean up job",
+    "other": "Other action ({action})",
+    "allocationExpire": "Allocation expiry"
+  },
+  "changes": {
+    "label": "What changed",
+    "changedTo": "changed to",
+    "removed": "Removed",
+    "restored": "Restored"
+  },
+  "fields": {
+    "fallback": "{field}",
+    "plot": {
+      "number": "Plot number",
+      "sortOrder": "Order on the plan",
+      "widthFt": "Width (ft)",
+      "depthFt": "Depth (ft)",
+      "areaSqft": "Area (sq ft)",
+      "facing": "Facing",
+      "isCorner": "Corner plot",
+      "roadWidthM": "Road width (m)",
+      "gardenFacing": "Garden facing",
+      "mainRoad": "On the main road",
+      "tags": "Tags",
+      "status": "Status",
+      "reservedReason": "Reserved for",
+      "reservedNote": "Reservation note",
+      "blockedReason": "Blocked because",
+      "statusBeforeBlock": "Status before the block",
+      "deletedAt": "Removed at",
+      "siteOwnerId": "Owner"
+    },
+    "booking": {
+      "number": "Booking number",
+      "status": "Status",
+      "plotId": "Plot",
+      "customerId": "Buyer",
+      "totalPaise": "Total price",
+      "listPricePaise": "List price",
+      "discountPaise": "Discount",
+      "priceSnapshot": "Price details",
+      "priceListId": "Price list",
+      "discountReason": "Discount reason",
+      "brokerId": "Broker",
+      "bookedBy": "Booked by",
+      "bookedAt": "Booked at",
+      "agreementSignedAt": "Agreement signed",
+      "noDuesIssuedAt": "No dues issued",
+      "cancelledAt": "Cancelled at",
+      "previousBookingId": "Replaces booking",
+      "siteOwnerId": "Owner credited"
+    },
+    "payment": {
+      "customerId": "Buyer",
+      "bookingId": "Booking",
+      "direction": "Direction",
+      "purpose": "Purpose",
+      "mode": "Mode",
+      "status": "Status",
+      "amountPaise": "Amount",
+      "receivedAt": "Received at",
+      "receivedBy": "Received by",
+      "receiptNumber": "Receipt number",
+      "clientRef": "Entry reference",
+      "note": "Note",
+      "reversesPaymentId": "Reverses payment",
+      "reversalReason": "Reversal reason"
+    },
+    "hold": {
+      "plotId": "Plot",
+      "customerId": "Buyer",
+      "kind": "Kind",
+      "heldBy": "Held by",
+      "brokerId": "Broker",
+      "tokenPaise": "Token amount",
+      "expiresAt": "Expires at",
+      "status": "Status",
+      "endedAt": "Ended at",
+      "endedBy": "Ended by",
+      "releaseReason": "Release reason",
+      "releaseNote": "Release note",
+      "bookingId": "Booking",
+      "restoreStatus": "Returns to"
+    },
+    "site": {
+      "name": "Name",
+      "code": "Code",
+      "slug": "Launch page address",
+      "addressLine": "Address",
+      "addressLocality": "Locality or village",
+      "addressTaluka": "Taluka",
+      "addressDistrict": "District",
+      "addressState": "State",
+      "addressPin": "PIN",
+      "lat": "Latitude",
+      "lng": "Longitude",
+      "totalAreaSqft": "Total area (sq ft)",
+      "surveyNumbers": "Survey and khasra numbers",
+      "status": "Status",
+      "bookingApprovalRequired": "Bookings need approval",
+      "showPlan": "Buyers and brokers see the plan",
+      "deletedAt": "Removed at"
+    },
+    "siteApproval": {
+      "label": "Approval name",
+      "number": "Number",
+      "issuedOn": "Issued",
+      "expiresOn": "Expires",
+      "deletedAt": "Removed at"
+    },
+    "siteOwner": {
+      "sharePct": "Share (%)",
+      "canApproveReserved": "Can approve reserved plot requests",
+      "deletedAt": "Removed at"
+    },
+    "request": {
+      "type": "Type",
+      "status": "Status",
+      "plotId": "Plot",
+      "customerId": "Buyer",
+      "siteOwnerId": "Decided by owner",
+      "holdId": "Hold",
+      "brokerId": "Broker",
+      "note": "Note",
+      "requestedBy": "Sent by",
+      "decidedBy": "Decided by",
+      "decidedAt": "Decided at",
+      "decisionNote": "Decision note",
+      "closeReason": "Closed because",
+      "payload": "Details"
+    },
+    "brokerAllocation": {
+      "exclusive": "Mode",
+      "expiresAt": "Expires",
+      "endedAt": "Ended",
+      "endReason": "Why it ended"
+    }
+  },
+  "values": {
+    "notSet": "not set",
+    "yes": "Yes",
+    "no": "No",
+    "detailsChanged": "details changed",
+    "bookingStatus": {
+      "pendingApproval": "Waiting for approval",
+      "active": "Active",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "transferred": "Transferred"
+    },
+    "siteStatus": {
+      "draft": "Draft",
+      "preLaunch": "Pre launch",
+      "launched": "Launched",
+      "soldOut": "Sold out",
+      "closed": "Closed"
+    },
+    "paymentDirection": {
+      "incoming": "Received",
+      "outgoing": "Paid out"
+    },
+    "paymentPurpose": {
+      "registrationFee": "Registration fee",
+      "token": "Token",
+      "bookingAmount": "Booking amount",
+      "installment": "Installment",
+      "transferFee": "Transfer fee",
+      "lateFee": "Late fee",
+      "refund": "Refund",
+      "other": "Other"
+    },
+    "paymentMode": {
+      "cash": "Cash"
+    },
+    "paymentStatus": {
+      "cleared": "Cleared",
+      "pending": "Pending",
+      "bounced": "Bounced"
+    },
+    "holdKind": {
+      "manual": "Held on the board or at the counter",
+      "launchSelection": "Launch day selection"
+    },
+    "holdStatus": {
+      "active": "Active",
+      "converted": "Booked",
+      "released": "Released",
+      "expired": "Expired"
+    },
+    "holdReleaseReason": {
+      "buyerChangedMind": "Buyer changed their mind",
+      "noCash": "Buyer had no cash",
+      "enteredByMistake": "Entered by mistake",
+      "other": "Other",
+      "releasedByCustomer": "Released by the buyer"
+    },
+    "facing": {
+      "n": "North",
+      "ne": "North east",
+      "e": "East",
+      "se": "South east",
+      "s": "South",
+      "sw": "South west",
+      "w": "West",
+      "nw": "North west"
+    },
+    "reservedReason": {
+      "vip": "VIP",
+      "futurePriceHike": "Future price rise",
+      "legal": "Legal hold",
+      "other": "Other"
+    },
+    "requestType": {
+      "reservedPlotBooking": "Reserved plot request"
+    },
+    "requestStatus": {
+      "open": "Open",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    },
+    "requestCloseReason": {
+      "anotherApproved": "Another buyer was approved",
+      "plotChanged": "The builder changed the plot"
+    },
+    "allocationMode": {
+      "exclusive": "Exclusive",
+      "shared": "Shared"
+    },
+    "allocationEndReason": {
+      "removed": "Removed by an admin",
+      "replaced": "Given to another broker",
+      "expired": "Expired",
+      "brokerLeft": "Broker left the site",
+      "plotRemoved": "Plot removed from the map"
+    }
+  }
+}

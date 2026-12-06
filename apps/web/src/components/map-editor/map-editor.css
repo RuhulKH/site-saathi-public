@@ -1,0 +1,6 @@
+/* The Ctrl plus drag selection box (spec 0007, AC-4) in the design system's colors. */
+.map-editor-canvas .ol-box {
+  border: 2px solid var(--primary);
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+}

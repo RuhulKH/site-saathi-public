@@ -1,0 +1,132 @@
+// Layout map versions, the draft document, and frozen shapes (spec 0007, refining spec 0003's sketch).
+// Map units are background pixels, y pointing down. Status flow and immutability live in triggers.
+
+enum MapStatus {
+  draft
+  published
+  archived
+  discarded
+}
+
+/// pending → detecting (background saved) → ready (detection ended, whatever its outcome); pending → failed (spec 0008).
+enum MapPrepStatus {
+  pending
+  detecting
+  ready
+  failed
+}
+
+enum MapShapeKind {
+  plot
+  road
+  garden
+  amenity
+  other
+}
+
+/// One row per version; stateful, never deleted, audited. At most one draft and one published per site.
+model LayoutMap {
+  id               String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  siteId           String        @map("site_id") @db.Uuid
+  /// Unique per site and never reused, discarded versions included.
+  version          Int
+  status           MapStatus     @default(draft)
+  /// The published version a copied draft started from.
+  basedOnId        String?       @map("based_on_id") @db.Uuid
+  sourceFileId     String        @map("source_file_id") @db.Uuid
+  /// Pages in an uploaded PDF; null for images.
+  sourcePages      Int?          @map("source_pages")
+  /// The normalized PNG the editor draws over.
+  backgroundFileId String?       @map("background_file_id") @db.Uuid
+  /// The map viewer's WebP copy of the background (spec 0009): set by prepare, copied with the background
+  /// to a draft from the published version, and backfilled once on older rows; never changed after.
+  previewFileId    String?       @map("preview_file_id") @db.Uuid
+  prepStatus       MapPrepStatus @default(pending) @map("prep_status")
+  /// unreadable, unsupported, too_many_pixels, empty, processor_unavailable.
+  prepError        String?       @map("prep_error")
+  canvasWidth      Int?          @map("canvas_width")
+  canvasHeight     Int?          @map("canvas_height")
+  scaleFtPerUnit   Decimal?      @map("scale_ft_per_unit") @db.Decimal(14, 8)
+  /// { a: [x, y], b: [x, y], lengthFt }
+  scaleLine        Json?         @map("scale_line")
+  /// Clockwise from up, 0 to under 360.
+  northDeg         Decimal?      @map("north_deg") @db.Decimal(5, 2)
+  labels           Json          @default("[]")
+  /// [{ count, widthFt, depthFt }], typed from the plan's summary table.
+  summary          Json          @default("[]")
+  expectedRanges   String[]      @default([]) @map("expected_ranges")
+  /// [{ checkId, kind, detail, reason }]: the warnings accepted at publish.
+  acknowledgements Json          @default("[]")
+  /// The DetectionReport (spec 0008), written once when detecting ends; null before #10 and for copied drafts.
+  detection        Json?
+  /// [{ id, number, areaSqft, box }]: the plan's area table, copied from the draft at publish and frozen with it.
+  planTable        Json          @default("[]") @map("plan_table")
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(3)
+  publishedBy      String?       @map("published_by")
+  archivedAt       DateTime?     @map("archived_at") @db.Timestamptz(3)
+  discardedAt      DateTime?     @map("discarded_at") @db.Timestamptz(3)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?       @map("created_by")
+  updatedBy        String?       @map("updated_by")
+
+  site           Site        @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  basedOn        LayoutMap?  @relation("LayoutMapBasedOn", fields: [tenantId, basedOnId], references: [tenantId, id], onDelete: Restrict)
+  copies         LayoutMap[] @relation("LayoutMapBasedOn")
+  sourceFile     StoredFile  @relation("LayoutMapSource", fields: [sourceFileId], references: [id], onDelete: Restrict)
+  backgroundFile StoredFile? @relation("LayoutMapBackground", fields: [backgroundFileId], references: [id], onDelete: Restrict)
+  /// Same tenant: a preview is always the version's own builder's file (spec 0009, AC-21).
+  previewFile    StoredFile? @relation("LayoutMapPreview", fields: [tenantId, previewFileId], references: [tenantId, id], onDelete: Restrict, map: "layout_map_preview_file_fk")
+  draft          MapDraft?
+  shapes         MapShape[]
+
+  @@unique([tenantId, id])
+  @@unique([siteId, version])
+  @@unique([siteId], map: "layout_map_one_draft", where: raw("status = 'draft'::\"MapStatus\""))
+  @@unique([siteId], map: "layout_map_one_published", where: raw("status = 'published'::\"MapStatus\""))
+  @@map("layout_map")
+}
+
+/// The working document of a draft version. Not audited; deleted in the publish or discard transaction.
+model MapDraft {
+  layoutMapId  String    @id @map("layout_map_id") @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  siteId       String    @map("site_id") @db.Uuid
+  /// MapDoc (packages/api/src/modules/maps/doc.ts), validated before every write.
+  doc          Json
+  revision     Int       @default(0)
+  lockHolderId String?   @map("lock_holder_id")
+  lockToken    String?   @map("lock_token") @db.Uuid
+  lockSeenAt   DateTime? @map("lock_seen_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy    String?   @map("updated_by")
+
+  layoutMap  LayoutMap @relation(fields: [tenantId, layoutMapId], references: [tenantId, id], onDelete: Restrict)
+  lockHolder User?     @relation("MapDraftLockHolder", fields: [lockHolderId], references: [id], onDelete: Restrict)
+
+  /// The one to one link to its version needs a unique on the FK columns (the key is layout_map_id alone).
+  @@unique([tenantId, layoutMapId])
+  @@map("map_draft")
+}
+
+/// Frozen at publish: never updated or deleted (map_shape_immutable). Not audited.
+model MapShape {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  siteId      String       @map("site_id") @db.Uuid
+  layoutMapId String       @map("layout_map_id") @db.Uuid
+  kind        MapShapeKind
+  /// Set exactly when kind is plot.
+  plotId      String?      @map("plot_id") @db.Uuid
+  label       String?
+  /// [[x, y], ...]: 3 to 200 points, background pixels, y down, rounded to 0.1.
+  polygon     Json
+
+  layoutMap LayoutMap @relation(fields: [tenantId, layoutMapId], references: [tenantId, id], onDelete: Restrict)
+  plot      Plot?     @relation(fields: [tenantId, siteId, plotId], references: [tenantId, siteId, id], onDelete: Restrict)
+
+  @@unique([layoutMapId, plotId], where: raw("plot_id IS NOT NULL"))
+  @@index([layoutMapId])
+  @@map("map_shape")
+}

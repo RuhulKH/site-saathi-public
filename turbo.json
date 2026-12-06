@@ -1,0 +1,69 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "db:generate"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "check-types": {
+      "dependsOn": ["^check-types", "db:generate"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "start": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
+    },
+    "db:push": {
+      "cache": false,
+      "interactive": true
+    },
+    "db:generate": {
+      "dependsOn": ["^db:generate"],
+      "inputs": ["prisma/schema/**", "prisma.config.ts"],
+      "outputs": ["prisma/generated/**"]
+    },
+    "db:migrate": {
+      "cache": false,
+      "interactive": true
+    },
+    "db:studio": {
+      "cache": false,
+      "persistent": true
+    },
+    "dev:replica": {
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalEnv": [
+    "AUDIT_DIR",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "CI",
+    "CORS_ORIGIN",
+    "DATABASE_URL",
+    "EXPO_PUBLIC_SERVER_URL",
+    "FILES_DIR",
+    "GOTENBERG_URL",
+    "MIGRATE_DATABASE_URL",
+    "NODE_ENV",
+    "PLAN_PROCESSOR_URL",
+    "PORT",
+    "SERVER_URL",
+    "VALKEY_URL",
+    "VERCEL",
+    "VERCEL_ENV",
+    "VERCEL_PROJECT_PRODUCTION_URL",
+    "VERCEL_URL",
+    "_VARLOCK_ENV_KEY"
+  ],
+  "globalDependencies": [".env*", "apps/*/.env*", "packages/*/.env*"],
+  "globalPassThroughEnv": ["DO_NOT_TRACK"]
+}

@@ -1,0 +1,87 @@
+// The audit trail (spec 0006). Postgres writes every entry itself: the audit_row_change trigger on
+// each audited table, audit_record_event for events, and audit_record_denial, capped, for refused
+// calls. The app login may only read audit_event.
+
+enum AuditKind {
+  row_change
+  event
+}
+
+enum AuditOp {
+  insert
+  update
+  delete
+}
+
+enum AuditOutcome {
+  success
+  denied
+}
+
+/// Who a change is attributed to: the audit context's user or system actor, a database login
+/// (site_saathi_owner or postgres) with no context, or `unknown` for any other write without one.
+enum AuditActorType {
+  user
+  system
+  database
+  unknown
+}
+
+/// Ledger class: never updated or deleted (triggers audit_event_immutable and audit_event_no_truncate).
+/// No foreign keys, so the history outlives the rows it points at.
+model AuditEvent {
+  /// uuidv7(), set by audit_insert_entry.
+  id              String         @id @db.Uuid
+  /// Insert order: display order and export batches.
+  seq             BigInt         @unique @default(autoincrement())
+  /// The row's tenant_id and site_id; a tenant row uses its own id, a site row its own id.
+  tenantId        String?        @map("tenant_id") @db.Uuid
+  siteId          String?        @map("site_id") @db.Uuid
+  kind            AuditKind
+  /// The table name, or an event's subject.
+  entityType      String         @map("entity_type")
+  entityId        String?        @map("entity_id")
+  op              AuditOp?
+  action          String?
+  outcome         AuditOutcome
+  reason          String?
+  actorType       AuditActorType @map("actor_type")
+  actorId         String?        @map("actor_id")
+  actorSuperAdmin Boolean        @default(false) @map("actor_super_admin")
+  requestId       String?        @map("request_id")
+  /// Updates only, sorted, without updated_at and updated_by.
+  changedFields   String[]       @default([]) @map("changed_fields")
+  /// Insert: after is the whole row. Update: both hold only the changed fields. Delete: before is the whole row.
+  before          Json?
+  after           Json?
+  /// audit_content_hash over the stored columns; verify recomputes it in Postgres.
+  contentHash     String         @map("content_hash")
+  recordedAt      DateTime       @map("recorded_at") @db.Timestamptz(3)
+
+  @@index([tenantId, entityType, entityId, seq])
+  @@index([tenantId, siteId, recordedAt])
+  // The denial cap (AC-14) reads only denials: one user's, and those of callers outside the builder
+  // they probed (no tenant, a site or tenant scope). Partial, so each stays as small as the denials.
+  @@index([actorId, recordedAt], map: "audit_event_denied_actor_idx", where: raw("outcome = 'denied'::\"AuditOutcome\""))
+  @@index([recordedAt], map: "audit_event_denied_outside_idx", where: raw("((outcome = 'denied'::\"AuditOutcome\") AND (tenant_id IS NULL) AND (entity_type <> 'platform'::text))"))
+  @@map("audit_event")
+}
+
+/// One row per entry the exporter confirmed written to the hash chained file.
+model AuditExportMark {
+  auditEventId String   @id @map("audit_event_id") @db.Uuid
+  exportedAt   DateTime @default(now()) @map("exported_at") @db.Timestamptz(3)
+
+  @@map("audit_export_mark")
+}
+
+/// The hash chain's state: the hash of the last line confirmed written, and the low water line
+/// (every entry at or below it is marked).
+model AuditExportState {
+  chain       String   @id
+  lastHash    String?  @map("last_hash")
+  lowWaterSeq BigInt   @default(0) @map("low_water_seq")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("audit_export_state")
+}

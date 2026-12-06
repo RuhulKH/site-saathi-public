@@ -1,0 +1,274 @@
+// Sites, per site roles, and plots (spec 0003).
+
+enum SiteStatus {
+  draft
+  pre_launch
+  launched
+  sold_out
+  closed
+}
+
+enum SiteRole {
+  site_staff
+  broker
+  land_owner
+  customer
+  /// Read only on collections, dues, and exports of the assigned sites (spec 0004).
+  accountant
+}
+
+/// Must match PLOT_STATUSES in packages/ui/src/lib/plot-status.ts (parity test in this package).
+enum PlotStatus {
+  available
+  held
+  booked
+  reserved
+  owner_share
+  not_for_sale
+  blocked
+}
+
+enum Facing {
+  n
+  ne
+  e
+  se
+  s
+  sw
+  w
+  nw
+}
+
+enum ReservedReason {
+  vip
+  future_price_hike
+  legal
+  other
+}
+
+model Site {
+  id                      String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId                String     @map("tenant_id") @db.Uuid
+  name                    String
+  /// Public launch page URL; unique across all tenants among sites not deleted.
+  slug                    String
+  /// 2 to 6 capital letters or digits, unique per builder and never reused (site_code_format,
+  /// site_tenant_code_key). Prints on booking and receipt numbers, so site_code_frozen refuses a
+  /// change once the site has a booking or payment (spec 0005).
+  code                    String
+  /// The structured address (spec 0012, AC-4); every part is optional. Receipts print the filled parts as one line.
+  addressLine             String?    @map("address_line")
+  addressLocality         String?    @map("address_locality")
+  addressTaluka           String?    @map("address_taluka")
+  addressDistrict         String?    @map("address_district")
+  /// A two letter code from INDIAN_STATES in packages/api/src/modules/sites/rules.ts (site_address_state_format).
+  addressState            String?    @map("address_state")
+  /// Six digits, not starting with 0 (site_address_pin_format).
+  addressPin              String?    @map("address_pin")
+  /// Both set or both empty (site_location_pair), within range (site_location_range).
+  lat                     Decimal?   @db.Decimal(9, 6)
+  lng                     Decimal?   @db.Decimal(9, 6)
+  /// Above 0 when set (site_total_area_positive).
+  totalAreaSqft           Decimal?   @map("total_area_sqft") @db.Decimal(14, 2)
+  surveyNumbers           String[]   @default([]) @map("survey_numbers")
+  /// Changes only through the moves of spec 0012 (sites.changeStatus, the first map publish, the free plot
+  /// trigger, and the minute sweep), each conditional on the status it leaves.
+  status                  SiteStatus @default(draft)
+  statusChangedAt         DateTime   @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  bookingApprovalRequired Boolean    @default(false) @map("booking_approval_required")
+  /// Customers and brokers see the plan drawing behind the map (spec 0009, AC-14); the team always does.
+  /// Changed only by sites.setShowPlan.
+  showPlan                Boolean    @default(true) @map("show_plan")
+  /// Spec 0016: a new hold lasts this long (site_hold_minutes_range), or with a token `tokenHoldMinutes`
+  /// (site_token_hold_minutes_range, site_token_hold_not_shorter). Changed only by sites.setHoldRules.
+  holdMinutes             Int        @default(120) @map("hold_minutes")
+  tokenHoldMinutes        Int        @default(2880) @map("token_hold_minutes")
+  /// The fixed token in whole rupees as paise (site_token_amount); null means the site takes no tokens.
+  tokenPaise              BigInt?    @map("token_paise")
+  /// A broker's own new hold is refused at this many active holds credited to them (site_broker_hold_cap_range).
+  brokerHoldCap           Int        @default(5) @map("broker_hold_cap")
+  createdAt               DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy               String?    @map("created_by")
+  updatedBy               String?    @map("updated_by")
+  deletedAt               DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  deletedBy               String?    @map("deleted_by")
+
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  members           SiteMember[]
+  plots             Plot[]
+  payments          Payment[]
+  storedFiles       StoredFile[]
+  holds             Hold[]
+  layoutMaps        LayoutMap[]
+  priceLists        PriceList[]
+  paymentPlans      PaymentPlan[]
+  milestones        SiteMilestone[]
+  approvals         SiteApproval[]
+  owners            SiteOwner[]
+  /// Spec 0014: reserved plot requests (and later types) on the site.
+  requests          Request[]
+  /// Spec 0015: broker allocations on the site.
+  brokerAllocations BrokerAllocation[]
+  /// Spec 0016: admins' extensions of holds on the site.
+  holdExtensions    HoldExtension[]
+  coApplicants      BookingCoApplicant[]
+  nominees          BookingNominee[]
+  /// Spec 0018: the site's launches (at most one draft or published).
+  launches          Launch[]
+
+  @@unique([tenantId, id])
+  /// Frozen once the site leaves draft (site_slug_frozen, spec 0012).
+  @@unique([slug], where: raw("deleted_at IS NULL"))
+  /// No deleted_at predicate: a soft deleted site's code is never reused.
+  @@unique([tenantId, code], map: "site_tenant_code_key")
+  @@map("site")
+}
+
+model SiteMember {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  siteId    String    @map("site_id") @db.Uuid
+  userId    String    @map("user_id")
+  role      SiteRole
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?   @map("created_by")
+  updatedBy String?   @map("updated_by")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy String?   @map("deleted_by")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site   Site   @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([siteId, userId, role], where: raw("deleted_at IS NULL"))
+  @@index([userId])
+  @@map("site_member")
+}
+
+enum SiteApprovalKind {
+  rera
+  na_order
+  layout_approval
+  /// The admin's own, with a label.
+  other
+}
+
+/// A site's approvals (spec 0012, AC-7): one live row per fixed kind, plus the admin's own with a label.
+/// Soft deleted only.
+model SiteApproval {
+  id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  siteId    String           @map("site_id") @db.Uuid
+  kind      SiteApprovalKind
+  /// Only on `other`, unique per site ignoring case (site_approval_label_rule; the service checks the case).
+  label     String?
+  number    String
+  issuedOn  DateTime?        @map("issued_on") @db.Date
+  /// Not before issued_on (site_approval_dates).
+  expiresOn DateTime?        @map("expires_on") @db.Date
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?          @map("created_by")
+  updatedBy String?          @map("updated_by")
+  deletedAt DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  deletedBy String?          @map("deleted_by")
+
+  site Site @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([siteId, kind], map: "site_approval_kind_key", where: raw("((kind <> 'other'::\"SiteApprovalKind\") AND (deleted_at IS NULL))"))
+  @@unique([siteId, label], map: "site_approval_label_key", where: raw("((kind = 'other'::\"SiteApprovalKind\") AND (deleted_at IS NULL))"))
+  @@map("site_approval")
+}
+
+/// The land owners of a site and their shares (spec 0012, AC-9). Live shares total exactly 100.00, or the site
+/// has none (site_owner_shares_total, checked at commit). Soft deleted only.
+model SiteOwner {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  siteId             String    @map("site_id") @db.Uuid
+  userId             String    @map("user_id")
+  /// Above 0, at most 100 (site_owner_share_range).
+  sharePct           Decimal   @map("share_pct") @db.Decimal(5, 2)
+  /// The `owner_grant` rule's source for reserved plot requests (#16).
+  canApproveReserved Boolean   @default(false) @map("can_approve_reserved")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?   @map("created_by")
+  updatedBy          String?   @map("updated_by")
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedBy          String?   @map("deleted_by")
+
+  site     Site      @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// Spec 0014: the Owner share plots tagged to this owner, the requests routed to them, and the sales credited to them.
+  plots    Plot[]
+  requests Request[]
+  bookings Booking[]
+
+  @@unique([tenantId, id])
+  /// The target of the plot, request, and booking owner keys (spec 0014): the owner is on the row's site.
+  @@unique([tenantId, siteId, id], map: "site_owner_tenant_site_id_key")
+  @@unique([siteId, userId], map: "site_owner_user_key", where: raw("(deleted_at IS NULL)"))
+  @@index([userId])
+  @@map("site_owner")
+}
+
+/// Every status write is one conditional UPDATE that sets status_changed_at = now() and
+/// increments status_version (spec 0001). Conditional writes also require deleted_at IS NULL.
+/// A plot turning Available on a Sold out site moves the site to Launched (site_reopen_on_free_plot, spec 0012).
+model Plot {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  siteId            String          @map("site_id") @db.Uuid
+  /// As printed on the plan: 45, A-12.
+  number            String
+  sortOrder         Int             @map("sort_order")
+  widthFt           Decimal?        @map("width_ft") @db.Decimal(8, 2)
+  depthFt           Decimal?        @map("depth_ft") @db.Decimal(8, 2)
+  areaSqft          Decimal         @map("area_sqft") @db.Decimal(12, 2)
+  facing            Facing?
+  isCorner          Boolean         @default(false) @map("is_corner")
+  roadWidthM        Decimal?        @map("road_width_m") @db.Decimal(5, 2)
+  gardenFacing      Boolean         @default(false) @map("garden_facing")
+  mainRoad          Boolean         @default(false) @map("main_road")
+  tags              String[]        @default([])
+  status            PlotStatus      @default(available)
+  statusVersion     Int             @default(0) @map("status_version")
+  statusChangedAt   DateTime        @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  /// Set exactly while the plot is Reserved, or Held or Booked from Reserved (plot_set_aside_fields, spec 0014).
+  reservedReason    ReservedReason? @map("reserved_reason")
+  /// The admin's note on a Reserved, Owner share, or Not for sale plot, up to 500 characters.
+  reservedNote      String?         @map("reserved_note")
+  /// The owner an Owner share plot belongs to (spec 0014). Kept while it is Held, so a release restores it.
+  siteOwnerId       String?         @map("site_owner_id") @db.Uuid
+  blockedReason     String?         @map("blocked_reason")
+  /// The status to restore when the plot is unblocked.
+  statusBeforeBlock PlotStatus?     @map("status_before_block")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?         @map("created_by")
+  updatedBy         String?         @map("updated_by")
+  deletedAt         DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  deletedBy         String?         @map("deleted_by")
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site              Site               @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Restrict)
+  siteOwner         SiteOwner?         @relation(fields: [tenantId, siteId, siteOwnerId], references: [tenantId, siteId, id], onDelete: Restrict, map: "plot_site_owner_fk")
+  bookings          Booking[]
+  holds             Hold[]
+  mapShapes         MapShape[]
+  requests          Request[]
+  /// Spec 0015: which brokers may sell the plot.
+  brokerAllocations BrokerAllocation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, siteId, id])
+  @@unique([siteId, number], where: raw("deleted_at IS NULL"))
+  @@index([tenantId, siteId, status])
+  @@index([siteOwnerId])
+  @@map("plot")
+}

@@ -1,0 +1,232 @@
+name: site-saathi
+
+# Base: every service, no host ports, one internal network (spec 0001).
+#   Dev:  docker-compose.dev.yml  (bun run dev:infra; web, server, and worker run on the host)
+#   Prod: docker-compose.prod.yml (set COMPOSE_FILE in the root .env, see .env.example)
+
+# Services connect as site_saathi_app; only the migrate service uses the owner (spec 0006).
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://site_saathi_app:${POSTGRES_APP_PASSWORD:-app_password}@postgres:5432/site-saathi
+  VALKEY_URL: redis://valkey:6379
+  FILES_DIR: /data/files
+
+services:
+  caddy:
+    image: caddy:2.11
+    environment:
+      APP_SITE_ADDRESS: ${APP_SITE_ADDRESS:-http://localhost:8080}
+      CADDY_ENV: ${CADDY_ENV:-prod}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+      # Unset outside the production VM, so the staging forward points nowhere.
+      STAGING_SITE_ADDRESS: ${STAGING_SITE_ADDRESS:-http://staging.invalid}
+      STAGING_UPSTREAM: ${STAGING_UPSTREAM:-127.0.0.1:9}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      secrets:
+        - web_env
+        - server_env
+    init: true
+    env_file:
+      - path: apps/web/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      SERVER_URL: http://server:3000
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3001/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      target: runner
+      secrets:
+        - web_env
+        - server_env
+    init: true
+    env_file:
+      - path: apps/server/.env
+        required: false
+    environment:
+      <<: *app-env
+      PORT: "3000"
+    volumes:
+      - files:/data/files
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+      secrets:
+        - web_env
+        - server_env
+    init: true
+    env_file:
+      - path: apps/worker/.env
+        required: false
+    environment:
+      <<: *app-env
+      GOTENBERG_URL: http://gotenberg:3000
+      PLAN_PROCESSOR_URL: http://plan-processor:8000
+      AUDIT_DIR: /data/audit
+    volumes:
+      - files:/data/files
+      # The audit trail's hash chained file (spec 0006); audit:verify runs here.
+      - audit:/data/audit
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      gotenberg:
+        condition: service_healthy
+      plan-processor:
+        condition: service_healthy
+    # Lets active jobs finish on deploy.
+    stop_grace_period: 60s
+
+  # One shot: applies Prisma migrations before server and worker start.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      target: migrate
+      secrets:
+        - web_env
+        - server_env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://site_saathi_app:${POSTGRES_APP_PASSWORD:-app_password}@postgres:5432/site-saathi
+      MIGRATE_DATABASE_URL: postgresql://site_saathi_owner:${POSTGRES_OWNER_PASSWORD:-owner_password}@postgres:5432/site-saathi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  postgres:
+    image: postgres:18
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_DB: site-saathi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      # Read by init/01-roles.sql (a fresh volume, or bun run db:roles on an existing one).
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-owner_password}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-app_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # BullMQ requires that its keys are never evicted; AOF keeps queued jobs across restarts.
+  valkey:
+    image: valkey/valkey:9
+    command:
+      [
+        "valkey-server",
+        "--appendonly",
+        "yes",
+        "--appendfsync",
+        "everysec",
+        "--maxmemory",
+        "2gb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Chromium may load only the files Gotenberg writes for each request: no remote fetches.
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    command: ["gotenberg", "--chromium-allow-list=^file:///tmp/"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  plan-processor:
+    build:
+      context: apps/plan-processor
+    # Huge scans and detection's renders stay inside this (specs 0007 and 0008, AC-24).
+    mem_limit: 2g
+    environment:
+      FILES_DIR: /data/files
+    volumes:
+      - files:/data/files:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  valkey_data:
+  files:
+  audit:
+  caddy_data:
+  caddy_config:
+
+# BuildKit makes these available only while install/build commands run.
+secrets:
+  web_env:
+    file: apps/web/.env
+  server_env:
+    file: apps/server/.env

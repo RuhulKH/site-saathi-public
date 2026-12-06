@@ -1,0 +1,46 @@
+{
+  "metaTitle": "Dues",
+  "title": "Dues",
+  "description": "What buyers owe at {site}, overdue first.",
+  "filters": {
+    "label": "Show",
+    "overdue": "Overdue",
+    "next_7_days": "Due in 7 days",
+    "dated": "All dated",
+    "awaiting_stage": "Awaiting a stage"
+  },
+  "searchLabel": "Search dues",
+  "searchPlaceholder": "Booking, plot, mobile, or name",
+  "totals": "{count, plural, one {# installment} other {# installments}}, {amount} left",
+  "loading": "Loading dues…",
+  "failed": "The dues did not load. Check your connection and try again.",
+  "retry": "Try again",
+  "loadMore": "Load more",
+  "table": {
+    "caption": "Dues",
+    "dueDate": "Due date",
+    "daysOverdue": "Days overdue",
+    "buyer": "Buyer",
+    "mobile": "Mobile",
+    "plot": "Plot",
+    "booking": "Booking no.",
+    "installment": "Installment",
+    "left": "Left"
+  },
+  "daysOverdue": "{days, plural, one {# day} other {# days}}",
+  "notOverdue": "Not overdue",
+  "awaiting": "Awaiting {stage}",
+  "openBooking": "Open booking {number}",
+  "empty": {
+    "overdueTitle": "Nothing is overdue",
+    "overdueDescription": "Every installment due before today is paid.",
+    "next_7_daysTitle": "Nothing falls due in the next 7 days",
+    "next_7_daysDescription": "No unpaid installment is due from today to 6 days ahead.",
+    "datedTitle": "No dated installment is unpaid",
+    "datedDescription": "Rows waiting on a development stage are under Awaiting a stage.",
+    "awaiting_stageTitle": "No installment is waiting on a stage",
+    "awaiting_stageDescription": "Rows tied to a stage get a due date when an admin marks the stage reached.",
+    "noMatchTitle": "No dues match",
+    "noMatchDescription": "Check the booking number, plot number, mobile, or name."
+  }
+}

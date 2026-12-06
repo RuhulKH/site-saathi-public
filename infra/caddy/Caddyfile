@@ -1,0 +1,108 @@
+# One Caddyfile for every environment, with the same route table everywhere (spec 0001).
+#   APP_SITE_ADDRESS  http://localhost:8080 in dev (plain HTTP), the app domain elsewhere
+#   CADDY_ENV         dev or prod; picks the upstream snippets below
+#   ACME_EMAIL        Let's Encrypt contact
+#   STAGING_SITE_ADDRESS, STAGING_UPSTREAM
+#                     production only: the staging hostname and the staging VM's LAN address
+# Defaults live in docker-compose.yml.
+{
+	email {$ACME_EMAIL}
+}
+
+# Dev: web, server, and worker run on the host with hot reload. The second server on 3002
+# (bun run dev:replica) is optional; active health checks skip it when it is not running.
+(server_upstreams_dev) {
+	to host.docker.internal:3000 host.docker.internal:3002
+	health_uri /health
+	health_interval 5s
+	health_timeout 2s
+}
+
+# Prod: every server replica is found through Docker DNS. Caddy does not run active health
+# checks on dynamic upstreams, so a replica that refuses connections is skipped passively
+# and the request is retried on another one.
+(server_upstreams_prod) {
+	dynamic a {
+		name server
+		port 3000
+		refresh 5s
+	}
+	fail_duration 10s
+}
+
+(web_upstream_dev) {
+	to host.docker.internal:3001
+}
+
+(web_upstream_prod) {
+	to web:3001
+}
+
+(server_proxy) {
+	import server_upstreams_{$CADDY_ENV}
+	lb_policy least_conn
+	lb_try_duration 5s
+	lb_try_interval 250ms
+	stream_close_delay 5m
+}
+
+{$APP_SITE_ADDRESS} {
+	# Live stream: flush every event at once, never compress.
+	@events path /events/*
+	handle @events {
+		reverse_proxy {
+			import server_proxy
+			flush_interval -1
+		}
+	}
+
+	@files path /files /files/*
+	handle @files {
+		request_body {
+			max_size 55MB
+		}
+		reverse_proxy {
+			import server_proxy
+		}
+	}
+
+	# Spec 0017: KYC photo uploads, capped at 12 MB here and at 11 MB by the route (a 10 MB file plus framing).
+	@kyc path /kyc/*
+	handle @kyc {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy {
+			import server_proxy
+		}
+	}
+
+	@server path /api/auth/* /trpc/* /health
+	handle @server {
+		encode zstd gzip
+		reverse_proxy {
+			import server_proxy
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy {
+			import web_upstream_{$CADDY_ENV}
+		}
+	}
+}
+
+(extra_sites_dev) {
+}
+
+# Production serves the staging hostname too and forwards it over the LAN to the staging
+# VM's Caddy, so certificates stay automatic. On the staging VM the compose defaults leave
+# this inert.
+(extra_sites_prod) {
+	{$STAGING_SITE_ADDRESS} {
+		reverse_proxy {$STAGING_UPSTREAM}
+	}
+}
+
+import extra_sites_{$CADDY_ENV}

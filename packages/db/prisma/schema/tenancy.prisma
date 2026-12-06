@@ -1,0 +1,83 @@
+// Tenants (builder companies), tenant level roles, and gap free number sequences (spec 0003).
+
+enum TenantStatus {
+  active
+  suspended
+}
+
+enum TenantRole {
+  builder_admin
+  /// Retired by spec 0004 (accountant is a site role now); the CHECK tenant_member_no_accountant
+  /// refuses it. A cleanup migration drops the value once no code references it.
+  accountant
+}
+
+/// Never deleted or soft deleted; suspend it instead.
+model Tenant {
+  id                   String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name                 String       @unique
+  gstin                String?
+  status               TenantStatus @default(active)
+  /// The DPDP privacy contact the KYC consent notice names (spec 0017): all three set or none
+  /// (tenant_privacy_contact_complete). Changed only by builder.setPrivacyContact.
+  privacyContactName   String?      @map("privacy_contact_name")
+  privacyContactMobile String?      @map("privacy_contact_mobile")
+  privacyContactEmail  String?      @map("privacy_contact_email")
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?      @map("created_by")
+  updatedBy            String?      @map("updated_by")
+
+  members         TenantMember[]
+  sites           Site[]
+  siteMembers     SiteMember[]
+  plots           Plot[]
+  customers       Customer[]
+  bookings        Booking[]
+  payments        Payment[]
+  numberSequences NumberSequence[]
+  storedFiles     StoredFile[]
+  holds           Hold[]
+  holdExtensions  HoldExtension[]
+  kycRecords      KycRecord[]
+  kycDocuments    KycDocument[]
+  kycConsents     KycConsent[]
+  coApplicants    BookingCoApplicant[]
+  nominees        BookingNominee[]
+
+  @@map("tenant")
+}
+
+model TenantMember {
+  id        String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String     @map("tenant_id") @db.Uuid
+  userId    String     @map("user_id")
+  role      TenantRole
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?    @map("created_by")
+  updatedBy String?    @map("updated_by")
+  deletedAt DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  deletedBy String?    @map("deleted_by")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId, role], where: raw("deleted_at IS NULL"))
+  @@index([userId])
+  @@map("tenant_member")
+}
+
+/// Ledger class: never deleted. Written only through nextNumber (raw SQL, row lock until commit).
+model NumberSequence {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  scope     String
+  nextValue BigInt   @default(1) @map("next_value")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, scope])
+  @@map("number_sequence")
+}

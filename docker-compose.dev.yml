@@ -1,0 +1,35 @@
+# Dev override: infrastructure in Docker, published on 127.0.0.1 only.
+# Web (3001), server (3000), and worker run on the host: bun run dev:infra, then bun run dev.
+# The app answers at http://localhost:8080 with the same routing as production.
+
+services:
+  caddy:
+    environment:
+      APP_SITE_ADDRESS: http://localhost:8080
+      CADDY_ENV: dev
+    ports:
+      - "127.0.0.1:8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # The owner may create databases in dev only: Prisma's shadow database and the test database.
+  postgres:
+    environment:
+      POSTGRES_OWNER_CREATEDB: "true"
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  valkey:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  gotenberg:
+    ports:
+      - "127.0.0.1:3010:3000"
+
+  # Shares the host processes' files folder (FILES_DIR=../../.data/files, gitignored).
+  plan-processor:
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./.data/files:/data/files:ro

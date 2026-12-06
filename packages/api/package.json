@@ -1,0 +1,33 @@
+{
+  "name": "@site-saathi/api",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@site-saathi/auth": "workspace:*",
+    "@site-saathi/db": "workspace:*",
+    "@site-saathi/i18n": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "bullmq": "catalog:",
+    "file-type": "^22.2.0",
+    "ioredis": "catalog:",
+    "polyclip-ts": "^0.16.8",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "superjson": "^2.2.6",
+    "use-intl": "^4.14.9",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@site-saathi/config": "workspace:*",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "catalog:",
+    "typescript": "^6.0.3"
+  }
+}
